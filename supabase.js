@@ -80,35 +80,6 @@
 
 
 
-  function requestMergeKey(req){
-    if(!req || typeof req !== 'object') return '';
-    return String(req.id || [req.personId || '', req.type || '', req.startDate || '', req.endDate || '', req.notes || ''].join('|'));
-  }
-
-  function mergeRequests(remoteRequests, outgoingRequests){
-    const map = new Map();
-    const add = (req) => {
-      const key = requestMergeKey(req);
-      if(!key) return;
-      map.set(key, req);
-    };
-    (Array.isArray(remoteRequests) ? remoteRequests : []).forEach(add);
-    (Array.isArray(outgoingRequests) ? outgoingRequests : []).forEach(add);
-    return Array.from(map.values()).sort((a,b) => {
-      const ad = String(a.startDate || '');
-      const bd = String(b.startDate || '');
-      return ad.localeCompare(bd) || String(a.personId || '').localeCompare(String(b.personId || ''));
-    });
-  }
-
-  function mergeStateForWrite(remoteState, outgoingState){
-    const remote = (remoteState && typeof remoteState === 'object') ? remoteState : {};
-    const outgoing = (outgoingState && typeof outgoingState === 'object') ? outgoingState : {};
-    const merged = Object.assign({}, remote, outgoing);
-    merged.requests = mergeRequests(remote.requests, outgoing.requests);
-    return merged;
-  }
-
   async function fetchRow(){
     if(!configured()) return null;
     try{
@@ -146,14 +117,14 @@
     }
   }
 
-  async function upsertStateObject(stateObj){
+  async function createInitialRow(stateObj){
     if(!configured()) return null;
     const payload = [{ id: config.rowId, state: stateObj || {}, updated_at: new Date().toISOString() }];
     try{
       const resp = await fetch(`${config.url}/rest/v1/${config.table}?on_conflict=id`, {
         method: 'POST',
         headers: headers({
-          'Prefer': 'resolution=merge-duplicates,return=representation'
+          'Prefer': 'resolution=ignore-duplicates,return=representation'
         }),
         body: JSON.stringify(payload)
       });
@@ -186,12 +157,14 @@
     let seedState = {};
     if(config.legacyRowId){
       const legacy = await fetchSpecificRow(config.legacyRowId);
+      if(legacy?.__fetchError) return null;
       if(legacy && !legacy.__fetchError && isMeaningfulState(legacy.state)){
         seedState = legacy.state || {};
       }
     }
-    const created = await upsertStateObject(seedState);
-    if(created && !created.__upsertError) return created;
+    const created = await createInitialRow(seedState);
+    if(!created) return fetchRow();
+    if(!created.__upsertError) return created;
     return null;
   }
 
@@ -204,52 +177,86 @@
     return true;
   }
 
+  // Never write a whole stale schedule over another user's changes.
+  // A conditional update also allows an intentional request deletion to persist.
+  let unsaved = false;
+  let revision = 0;
+  function status(message){
+    if(typeof document === 'undefined' || !document.body) return;
+    let box = document.getElementById('scheduler-save-status');
+    if(!message){ box?.remove(); return; }
+    if(!box){
+      box = document.createElement('div');
+      box.id = 'scheduler-save-status';
+      box.setAttribute('role','alert');
+      box.style.cssText = 'position:fixed;bottom:0;left:0;right:0;z-index:99999;padding:12px;background:#822;color:white';
+      document.body.appendChild(box);
+    }
+    box.textContent = message;
+  }
+
+  async function writeVersion(payload){
+    if(!lastSeenUpdatedAt) return false;
+    const state = typeof payload === 'string' ? safeJsonParse(payload) : payload;
+    if(!state || typeof state !== 'object') return false;
+    const url = rowUrl() + '&updated_at=eq.' + encodeURIComponent(lastSeenUpdatedAt);
+    const updated_at = new Date(Math.max(Date.now(),Date.parse(lastSeenUpdatedAt)+1)).toISOString();
+    const response = await fetch(url,{
+      method:'PATCH', headers:headers({Prefer:'return=representation'}),
+      body:JSON.stringify({state,updated_at})
+    });
+    if(!response.ok) return false;
+    const rows = await response.json();
+    if(!Array.isArray(rows) || rows.length !== 1 || !rows[0].updated_at) return false;
+    lastSeenUpdatedAt = rows[0].updated_at;
+    return true;
+  }
+
   async function pushNow(storageKey, payload){
     if(!configured()) return false;
-    const parsed = typeof payload === 'string' ? safeJsonParse(payload) : payload;
-    if(!parsed || typeof parsed !== 'object') return false;
-    inflightPush = (async () => {
-      // Critical safety rule: never let a stale tab replace the request list with
-      // an older or empty request list. Fetch the current cloud row first and
-      // merge requests by id before writing the full scheduler state back.
-      const currentRow = await fetchRow();
-      const currentState = (currentRow && !currentRow.__fetchError) ? (currentRow.state || {}) : {};
-      const merged = mergeStateForWrite(currentState, parsed);
-      const data = await upsertStateObject(merged);
-      if(!data || data.__upsertError) return false;
-      lastSeenUpdatedAt = data.updated_at || new Date().toISOString();
-      bootState = JSON.parse(JSON.stringify(merged));
-      return true;
-    })();
-    const result = await inflightPush;
-    inflightPush = null;
-    return result;
+    const token = ++revision;
+    unsaved = true;
+    const task = Promise.resolve(inflightPush).then(() => writeVersion(payload)).catch(() => false);
+    inflightPush = task;
+    const saved = await task;
+    if(inflightPush === task) inflightPush = null;
+    if(token === revision){
+      unsaved = !saved;
+      status(saved ? '' : 'Cloud save failed or another user changed the schedule. Copy your edits before reloading. Reapply them to the latest schedule.');
+    }
+    return saved;
   }
 
   function queuePush(storageKey, payload){
     if(!configured()) return;
+    revision++;
+    unsaved = true;
+    status('Saving schedule…');
     pendingPayload = payload;
     if(pushTimer) clearTimeout(pushTimer);
-    pushTimer = setTimeout(async () => {
-      const nextPayload = pendingPayload;
+    pushTimer = setTimeout(() => {
+      const next = pendingPayload;
       pendingPayload = null;
-      await pushNow(storageKey, nextPayload);
-    }, 400);
+      pushTimer = null;
+      pushNow(storageKey,next);
+    },400);
   }
 
+  window.addEventListener?.('beforeunload', event => {
+    if(unsaved){ event.preventDefault(); event.returnValue = true; }
+  });
+
   async function pullLatest(storageKey, onRemoteApplied){
-    if(!configured()) return false;
-    if(inflightPush) return false;
+    if(!configured() || unsaved || inflightPush) return false;
+    const token = revision;
     const row = await fetchRow();
-    if(!row || row.__fetchError || !row.updated_at) return false;
-    if(lastSeenUpdatedAt && row.updated_at <= lastSeenUpdatedAt) return false;
-    const remoteState = mergeStateForWrite(row.state || {}, bootState || {});
-    const currentRaw = bootState ? JSON.stringify(bootState) : null;
-    const remoteRaw = JSON.stringify(remoteState);
-    bootState = JSON.parse(remoteRaw);
+    if(token !== revision || unsaved || !row?.updated_at || !row.state) return false;
+    if(lastSeenUpdatedAt === row.updated_at) return false;
+    revision++;
+    bootState = row.state;
     lastSeenUpdatedAt = row.updated_at;
-    if(remoteRaw !== currentRaw && typeof onRemoteApplied === 'function') onRemoteApplied(row);
-    return remoteRaw !== currentRaw;
+    if(typeof onRemoteApplied === 'function') onRemoteApplied(row);
+    return true;
   }
 
   function startPolling(storageKey, onRemoteApplied){
