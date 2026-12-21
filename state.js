@@ -6,7 +6,6 @@
     return false;
   }
   function readRaw(){
-    if(memoryFallback != null) return memoryFallback;
     try{
       const boot = window.SchedulerCloud?.getBootState?.();
       if(boot && typeof boot === 'object'){
@@ -14,7 +13,7 @@
         return memoryFallback;
       }
     }catch(e){}
-    return null;
+    return memoryFallback;
   }
   function writeRaw(value){
     memoryFallback = value;
@@ -103,22 +102,7 @@
   }
 
   
-  function applyOneTimeFreshReset(merged){
-    const marker = 'fresh_start_v1';
-    if(merged?.metadata?.buildResetMarker === marker) return merged;
-    merged.draftWeeks = [];
-    merged.publishedWeeks = [];
-    merged.draftNightManual = [];
-    merged.publishedNightManual = [];
-    merged.overrideLog = [];
-    merged.fairnessCarryForward = {};
-    merged.publishHistory = [];
-    merged.publishedArchives = [];
-    merged.currentPublishedArchiveId = '';
-    merged.generatedSummary = { fairnessSummary: [], validation: [] };
-    merged.metadata = { ...(merged.metadata || {}), lastGeneratedAt: null, lastPublishedAt: null, buildResetMarker: marker };
-    return merged;
-  }
+
 
   function removePublishedScheduleById(state, archiveId=''){
     if(!archiveId) return state;
@@ -187,7 +171,6 @@
         currentPublishedArchiveId: parsed.currentPublishedArchiveId || '',
         generatedSummary: { ...base.generatedSummary, ...(parsed.generatedSummary || {}) }
       };
-      applyOneTimeFreshReset(merged);
       return merged;
     }catch(err){
       console.error('loadState failed', err);
