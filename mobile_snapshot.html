@@ -1227,6 +1227,137 @@ function assignMajorServices(state, weeks, availability){
     return issues;
   }
 
+  // CAR2 is assigned after ICU, GIM and CAR1. Count actual CAR2 assignments,
+  // including fixed weeks and archived locum credits, independently of OP load.
+  function balanceCar2(state,weeks,availability){
+    const pool = state.physicians.filter(p=>canDoService(p,'CAR2'));
+    const byId = new Map(pool.map(p=>[p.id,p]));
+    const assignments = new Map();
+    const archives = state.publishedArchives?.length ? state.publishedArchives : [{weeks:state.publishedWeeks}];
+    for(const a of archives) for(const w of a.weeks || []) assignments.set(w.weekStart,w.services?.CAR2);
+    for(const w of weeks) assignments.set(w.weekStart,w.services.CAR2);
+    const counts = new Map(pool.map(p=>[p.id,0]));
+    for(const id of assignments.values()){
+      const credit = targetPhysicianIdForAssignment(state,id);
+      if(counts.has(credit)) counts.set(credit,counts.get(credit)+1);
+    }
+    const load = (p,delta)=>(counts.get(p.id)+delta)/serviceBucketWeight(p,'CAR2');
+    const options = weeks.filter(w=>!w.locked && !w.pinnedServices?.CAR2 && byId.has(w.services.CAR2))
+      .map(w=>({w,neighbors:[-7,7,-14,14].map(n=>iso(addDays(parseDate(w.weekStart),n)))}));
+    // A move must reduce the weighted squared CAR2 imbalance. Swap only
+    // compatible optional clinics, preserving mandatory posts and Echo.
+    for(let step=0;step<weeks.length;step++){
+      let best=null;
+      for(const {w,neighbors} of options){
+        const owner=byId.get(w.services.CAR2);
+        const assigned=peopleAssignedThisWeek(w);
+        for(const p of pool){
+          if(owner===p || !availability[p.id][w.weekStart].serviceAvailable) continue;
+          const from=assigned[p.id];
+          if(from && (!OPTIONAL_OP_SERVICES.includes(from) || w.pinnedServices?.[from] || !canDoService(owner,from))) continue;
+          if(!from && w.services.Echo===owner.id) continue;
+          const gain=load(owner,-0.5)-load(p,0.5);
+          if(gain<=1e-8) continue;
+          const repeat=neighbors.reduce((sum,d,i)=>sum+(assignments.get(d)===p.id?1:assignments.get(d)===owner.id?-1:0)*(i<2?10:1),0);
+          if(!best || repeat<best.repeat || (repeat===best.repeat && gain>best.gain))
+            best={w,owner,p,from,gain,repeat};
+        }
+      }
+      if(!best) break;
+      const {w,owner,p,from}=best;
+      if(from) w.services[from]=owner.id;
+      w.services.CAR2=p.id;
+      assignments.set(w.weekStart,p.id);
+      counts.set(owner.id,counts.get(owner.id)-1);
+      counts.set(p.id,counts.get(p.id)+1);
+    }
+    // Swap two flexible dates to break consecutive CAR2 weeks without
+    // changing counts or the other required services.
+    const canTrade=(w,id)=>{
+      if(!availability[id][w.weekStart].serviceAvailable) return false;
+      const from=peopleAssignedThisWeek(w)[id];
+      return from ? OPTIONAL_OP_SERVICES.includes(from) && !w.pinnedServices?.[from] &&
+        canDoService(byId.get(w.services.CAR2),from) : w.services.Echo!==w.services.CAR2;
+    };
+    const trade=(w,id)=>{
+      const from=peopleAssignedThisWeek(w)[id];
+      if(from) w.services[from]=w.services.CAR2;
+      w.services.CAR2=id;
+      assignments.set(w.weekStart,id);
+    };
+    const repeats=(row,id,except)=>row.neighbors.slice(0,2)
+      .filter(d=>d!==except && assignments.get(d)===id).length;
+    for(let step=0;step<options.length;step++){
+      let best=null,score=0;
+      for(const row of options){
+        const a=row.w.services.CAR2,old=repeats(row,a);
+        if(!old) continue;
+        for(const other of options){
+          const b=other.w.services.CAR2;
+          if(a===b || !canTrade(row.w,b) || !canTrade(other.w,a)) continue;
+          const gain=old+repeats(other,b)-repeats(row,b,other.w.weekStart)-repeats(other,a,row.w.weekStart);
+          if(gain>score){best={row,other,a,b};score=gain;}
+        }
+      }
+      if(!best) break;
+      trade(best.row.w,best.b);
+      trade(best.other.w,best.a);
+    }
+    function rotateThreeDates(){
+      // A third flexible date can bridge a pair that cannot exchange directly.
+      for(const row of options){
+        const a=row.w.services.CAR2;
+        if(!repeats(row,a)) continue;
+        outer: for(const mid of options){
+          const b=mid.w.services.CAR2;
+          if(a===b || repeats(row,b,mid.w.weekStart) || !canTrade(row.w,b)) continue;
+          for(const last of options){
+            const c=last.w.services.CAR2;
+            if(c===b || c===a || repeats(mid,c,last.w.weekStart) || repeats(last,a,row.w.weekStart)) continue;
+            if(!canTrade(mid.w,c) || !canTrade(last.w,a)) continue;
+            trade(row.w,b); trade(mid.w,c); trade(last.w,a);
+            break outer;
+          }
+        }
+      }
+    }
+    rotateThreeDates();
+    // A CAR1/CAR2 exchange can break a repeat. Offset any change in
+    // CAR1 totals with a matching clinic exchange on another date.
+    const adjustable = w=>!w.locked && !w.pinnedServices?.CAR1;
+    const clinic = (w,id)=>OPTIONAL_OP_SERVICES.find(k=>w.services[k]===id && !w.pinnedServices?.[k]);
+    const swapCardiac=(w,id)=>{
+      w.services.CAR1=w.services.CAR2;
+      w.services.CAR2=id;
+      assignments.set(w.weekStart,id);
+    };
+    for(const row of options){
+      const a=row.w.services.CAR2;
+      if(!repeats(row,a)) continue;
+      for(const other of options){
+        const b=other.w.services.CAR2;
+        if(a===b || !canDoService(byId.get(a),'CAR1') || !canDoService(byId.get(b),'CAR1')) continue;
+        if(repeats(row,b,other.w.weekStart)+repeats(other,a,row.w.weekStart)>=repeats(row,a)+repeats(other,b)) continue;
+        const one=adjustable(row.w) && row.w.services.CAR1===b;
+        const two=adjustable(other.w) && other.w.services.CAR1===a;
+        if(!one && !two) continue;
+        if(!one && !canTrade(row.w,b) || !two && !canTrade(other.w,a)) continue;
+        if(one!==two){
+          const [outgoing,incoming]=one?[a,b]:[b,a];
+          const offset=weeks.find(w=>w!==other.w && w!==row.w && adjustable(w) && w.services.CAR1===outgoing &&
+            clinic(w,incoming) && canDoService(byId.get(outgoing),clinic(w,incoming)) && availability[incoming][w.weekStart].serviceAvailable);
+          if(!offset) continue;
+          offset.services[clinic(offset,incoming)]=outgoing;
+          offset.services.CAR1=incoming;
+        }
+        (one?swapCardiac:trade)(row.w,b);
+        (two?swapCardiac:trade)(other.w,a);
+        break;
+      }
+    }
+    rotateThreeDates();
+  }
+
   function assignWeekendOwners(state, weeks, availability){
     // Count each earlier published weekend once, even when generating short drafts.
     const history = archivedWeekends(state,weeks);
@@ -1735,6 +1866,7 @@ function assignMajorServices(state, weeks, availability){
       }
     }
     assignMajorServices(state, weeks, availability);
+    balanceCar2(state,weeks,availability);
     assignWeekendOwners(state, weeks, availability);
     // A stale pin must never override an absolute service block.
     enforceHardNoGimNoIcuBlocks(state, weeks, availability);
