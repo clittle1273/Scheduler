@@ -316,6 +316,7 @@ thead .service-header{color:#fff!important}
  .physician-night-export-month .day-cell.mine .assign-chip{color:#123e94;font-weight:800}
 }
 </style>
+<style>.service-header .duty-icon{display:block;margin:0 auto 3px}.day-note .duty-icon{width:14px;height:14px;margin-right:3px}.agenda-duty .duty-icon{margin-right:3px}</style>
 </head>
 <body data-page="physician">
 <script>window.PAGE_TYPE='physician';</script>
@@ -2091,6 +2092,23 @@ function assignMajorServices(state, weeks, availability){
     return !!startStr && startStr <= today && today <= end;
   }
 
+function dutyIcon(label){
+ const code=({'Cardiology 1':'CAR1','Cardiology 2':'CAR2',Nephrology:'Nephro',Respirology:'Resp',Weekend:'Call','Night call':'Call','Weekend call':'Call',call:'Call',weekend:'Call'})[label]||label;
+ const shapes={
+ ICU:'M2 4v16m20 0v-9M2 16h20M2 13h20M11 13V8h7a4 4 0 0 1 4 4M8.5 9a2.2 2.2 0 1 1-4.4 0 2.2 2.2 0 0 1 4.4 0',
+ GIM:'M9 3h6v6h6v6h-6v6H9v-6H3V9h6Z',
+ OP:'M6 3H3v5a5 5 0 0 0 10 0V3h-3M6 2v2m4-2v2M8 13v2.5a5.5 5.5 0 0 0 11 0V12m2.5-2.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0',
+ Nephro:'M9.5 9C12 5 8 2 5 4 1 6 1 16 5 17c3 1 5-2 4-5-1-1-1-2 .5-3Zm5 0C12 5 16 2 19 4c4 2 4 12 0 13-3 1-5-2-4-5 1-1 1-2-.5-3ZM8 10q3 0 3 4v7m5-11q-3 0-3 4v7',
+ Resp:'M12 2v7m0 0-5 5m5-5 5 5M9 7C6 4 1 15 2 20q1 2 6-1 2-1 2-4V8Zm6 0c3-3 8 8 7 13q-1 2-6-1-2-1-2-4V8Z',
+ Call:'M21 14A9 9 0 0 1 10 3A9 9 0 1 0 21 14Z',
+ Echo:'M2 12h5l3-8 4 16 3-8h5'
+ };
+ const heart=code==='CAR1'||code==='CAR2';
+ const path=heart?'M12 21 3.6 12C-1 6 6 0 12 6 18 0 25 6 20.4 12Z':shapes[/^OP[123]$/.test(code)?'OP':code];
+ if(!path)return '';
+ const digit=code==='CAR1'?'M10.5 10 12 9v6':'M10 10a2 2 0 1 1 3.5 1.4L10 15h4';
+ return '<svg class="duty-icon" aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" style="vertical-align:middle;flex:none" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+path+'"/>'+(heart?'<path stroke-width="1.6" d="'+digit+'"/>':'')+'</svg>';
+}
   function servicePill(service, variant){
     const cls = String(service || '').toLowerCase();
     return `<span class="service-pill ${safe(cls)} ${variant || ''}">${safe(service)}</span>`;
@@ -2336,7 +2354,7 @@ function chipForOwner(state, ownerId, kind=''){
           <thead>
             <tr>
               <th class="service-col">Week</th>
-              ${cols.map(service => `<th class="service-header service-${service}">${safe(service)}</th>`).join('')}
+              ${cols.map(service => `<th class="service-header service-${service}">${dutyIcon(service)} ${safe(service)}</th>`).join('')}
             </tr>
           </thead>
           <tbody>
@@ -2618,7 +2636,7 @@ function chipForOwner(state, ownerId, kind=''){
               <th>Physician</th>
               <th>FTE Notes</th>
               ${services.map(s => `<th class="service-${s}">${safe(s)}</th>`).join('')}
-              <th>Major Weeks</th>
+              
               <th>Weekday Call</th>
               <th>Weekend Call</th>
             </tr>
@@ -2626,12 +2644,11 @@ function chipForOwner(state, ownerId, kind=''){
           <tbody>
             ${rows.map(r => {
               const note = r.id==='DC' ? '0.5 weeks/weekends/call' : (r.id==='BB' ? '0.8 ICU/call' : '1.0');
-              const majorTotal = services.reduce((sum,s)=>sum + (r.serviceCounts?.[s] || 0), 0);
               return `<tr>
                 <td><strong>${safe(r.name)}</strong></td>
                 <td class="small">${safe(note)}</td>
                 ${services.map(s => `<td>${r.serviceCounts?.[s] || 0}</td>`).join('')}
-                <td>${majorTotal}</td>
+                
                 <td>${r.nightCalls} <span class="small">(${r.weighted.nightCalls})</span></td>
                 <td>${r.weekends} <span class="small">(${r.weighted.weekends})</span></td>
               </tr>`;
@@ -2804,12 +2821,11 @@ function chipForOwner(state, ownerId, kind=''){
         </div>
         <div class="card">
           <div class="table-wrap"><table class="fairness-tight">
-            <thead><tr><th>Physician</th><th>FTE Notes</th>${services.map(s => `<th class="service-${s}">${safe(s)}</th>`).join('')}<th>Major Weeks</th><th>Weekday Call</th><th title="Included in weekday call">Fridays</th><th>Weekend Call</th></tr></thead>
+            <thead><tr><th>Physician</th><th>FTE Notes</th>${services.map(s => `<th class="service-${s}">${safe(s)}</th>`).join('')}<th>Weekday Call</th><th title="Included in weekday call">Fridays</th><th>Weekend Call</th></tr></thead>
             <tbody>
               ${rows.length ? rows.map(r => {
-                const majorTotal = services.reduce((sum,s)=>sum + (r.serviceCounts?.[s] || 0), 0);
-                return `<tr><td><strong>${safe(r.name || r.id)}</strong></td><td class="small">${safe(fairnessNoteForRow(r))}</td>${services.map(s => `<td>${r.serviceCounts?.[s] || 0}</td>`).join('')}<td>${majorTotal}</td><td>${r.nightCalls || 0}</td><td>${fridays[r.id] || 0}</td><td>${r.weekends || 0}</td></tr>`;
-              }).join('') : `<tr><td colspan="${services.length + 6}" class="small">No fairness data found for the selected dates.</td></tr>`}
+                return `<tr><td><strong>${safe(r.name || r.id)}</strong></td><td class="small">${safe(fairnessNoteForRow(r))}</td>${services.map(s => `<td>${r.serviceCounts?.[s] || 0}</td>`).join('')}<td>${r.nightCalls || 0}</td><td>${fridays[r.id] || 0}</td><td>${r.weekends || 0}</td></tr>`;
+              }).join('') : `<tr><td colspan="${services.length + 5}" class="small">No fairness data found for the selected dates.</td></tr>`}
             </tbody>
           </table></div>
         </div>
@@ -2943,7 +2959,7 @@ function chipForOwner(state, ownerId, kind=''){
         const days = single ? format(e.start,{weekday:'long'}) : day(e.start)+' – '+day(e.last);
         const kind = e.kind.startsWith('OP')?'op':e.kind.toLowerCase();
         return `<li><div><strong>${dates}</strong><small>${days}</small></div>
-          <div class="agenda-duty" style="--duty:var(--svc-${kind},#4565a5)">${safe(e.title)}${today===e.start && single?'<small>Today</small>':''}</div></li>`;
+          <div class="agenda-duty" style="--duty:var(--svc-${kind},#4565a5)">${dutyIcon(e.title)} ${safe(e.title)}${today===e.start && single?'<small>Today</small>':''}</div></li>`;
       }).join('')+'</ul>';
     }
     function months(items){
@@ -3188,7 +3204,7 @@ function renderPhysicianSchedule(state,pid){
       <div class="card">
         <div class="section-title"><h2>Published Schedule</h2>${badge(selectedArchive ? archivePeriodLabel(selectedArchive) : 'Read only')}</div>
         <div class="table-wrap fit-master"><table>
-          <thead><tr><th class="service-col">Week</th>${cols.map(service => `<th class="service-header service-${service}">${safe(service)}</th>`).join('')}</tr></thead>
+          <thead><tr><th class="service-col">Week</th>${cols.map(service => `<th class="service-header service-${service}">${dutyIcon(service)} ${safe(service)}</th>`).join('')}</tr></thead>
           <tbody>
             ${weeks.map(w => {
               const myWeek = cols.some(service => ((service === 'Weekend' ? w.weekendOwner : w.services[service]) === pid));
@@ -3249,7 +3265,7 @@ function renderPhysicianSchedule(state,pid){
                   const mine = entry?.owner === pid;
                   const cls = ['day-cell', weekend ? 'weekend' : '', mine ? 'mine' : '', dateStr === todayIso() ? 'today' : ''].join(' ').trim();
                   const label = entry ? chipForOwner(state, entry.owner, weekend ? 'weekend' : '') : '<span class="small">—</span>';
-                  html += `<div class="${cls}"><span class="day-num">${day}</span>${label}<span class="day-note">${entry ? (weekend ? 'Weekend call' : 'Night call') : ''}</span></div>`;
+                  html += `<div class="${cls}"><span class="day-num">${day}</span>${label}<span class="day-note">${entry ? dutyIcon("Call") : ""}${entry ? (weekend ? 'Weekend call' : 'Night call') : ''}</span></div>`;
                 }
                 return html;
               })()}
