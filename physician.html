@@ -2759,6 +2759,7 @@ function chipForOwner(state, ownerId, kind=''){
     const services = ['ICU','GIM','CAR1','CAR2','OP1','OP2','OP3','Resp','Nephro'];
     const range = selectedFairnessRange(state, 'phys');
     const rows = aggregateFairnessRowsForRange(state, range.start, range.end);
+    const fridays = window.SchedulerEngine.fridayCounts(state,state.draftNightManual,range.start,range.end);
     const publishedCount = (state.publishHistory || []).filter(entry => dateRangesOverlap(range.start, range.end, entry.start || '', entry.end || '')).length;
     const includesDraft = !!((state.generatedSummary?.fairnessSummary || []).length && dateRangesOverlap(range.start, range.end, state.settings?.scheduleStart || '', state.settings?.scheduleEnd || ''));
     return `
@@ -2773,12 +2774,12 @@ function chipForOwner(state, ownerId, kind=''){
         </div>
         <div class="card">
           <div class="table-wrap"><table class="fairness-tight">
-            <thead><tr><th>Physician</th><th>FTE Notes</th>${services.map(s => `<th class="service-${s}">${safe(s)}</th>`).join('')}<th>Major Weeks</th><th>Weekday Call</th><th>Weekend Call</th></tr></thead>
+            <thead><tr><th>Physician</th><th>FTE Notes</th>${services.map(s => `<th class="service-${s}">${safe(s)}</th>`).join('')}<th>Major Weeks</th><th>Weekday Call</th><th title="Included in weekday call">Fridays</th><th>Weekend Call</th></tr></thead>
             <tbody>
               ${rows.length ? rows.map(r => {
                 const majorTotal = services.reduce((sum,s)=>sum + (r.serviceCounts?.[s] || 0), 0);
-                return `<tr><td><strong>${safe(r.name || r.id)}</strong></td><td class="small">${safe(fairnessNoteForRow(r))}</td>${services.map(s => `<td>${r.serviceCounts?.[s] || 0}</td>`).join('')}<td>${majorTotal}</td><td>${r.nightCalls || 0}</td><td>${r.weekends || 0}</td></tr>`;
-              }).join('') : `<tr><td colspan="${services.length + 5}" class="small">No fairness data found for the selected dates.</td></tr>`}
+                return `<tr><td><strong>${safe(r.name || r.id)}</strong></td><td class="small">${safe(fairnessNoteForRow(r))}</td>${services.map(s => `<td>${r.serviceCounts?.[s] || 0}</td>`).join('')}<td>${majorTotal}</td><td>${r.nightCalls || 0}</td><td>${fridays[r.id] || 0}</td><td>${r.weekends || 0}</td></tr>`;
+              }).join('') : `<tr><td colspan="${services.length + 6}" class="small">No fairness data found for the selected dates.</td></tr>`}
             </tbody>
           </table></div>
         </div>
@@ -2858,6 +2859,15 @@ function chipForOwner(state, ownerId, kind=''){
         el('#mainContent').innerHTML = renderTotalFairness(fresh);
         bindFairnessRangeControls('phys', () => draw());
       }
+      const calendar = el('#physCalendar');
+      if(calendar){
+        const displayed = selectedArchiveForYear(fresh, selectedPortalYear(fresh));
+        calendar.onclick = () => {
+          if(!pid || el('#physicianSelect').value !== pid || el('#physScheduleSelect').value !== displayed?.id)
+            return alert('Please reselect your physician and schedule.');
+          exportPersonalCalendar(displayed,pid);
+        };
+      }
     }
     draw();
   }
@@ -2896,6 +2906,7 @@ function chipForOwner(state, ownerId, kind=''){
     return `<div class="stack">
       ${current ? `<div class="card current-schedule-card">
         <div class="section-title"><h2>My Schedule</h2>${badge(selectedArchive ? archivePeriodLabel(selectedArchive) : 'Read only')}</div>
+        <div style="margin:10px 0">${calendarButton()} <span class="small">All my services and calls in this schedule · .ics</span></div>
         <div class="upcoming-label">Current Week</div>
         <div class="list-item current-item">
           <strong>${safe(fmtDate(current.weekStart))} to ${safe(fmtDate(current.weekEnd))}</strong>
@@ -2942,6 +2953,64 @@ function chipForOwner(state, ownerId, kind=''){
     a.download = name;
     a.click();
     URL.revokeObjectURL(url);
+  }
+
+  function calendarButton(){
+    const scope = 'my services and calls';
+    return `<button type="button" class="btn" id="physCalendar" title="Download ${scope} for the selected schedule (.ics)" aria-label="Export ${scope} to Calendar">Calendar</button>`;
+  }
+
+  function exportPersonalCalendar(archive, pid){
+    if(!pid || !archive) return alert('Select a physician and published schedule first.');
+    const events = new Map(), covered = new Set();
+    function compact(date){ return date.replaceAll('-',''); }
+    function next(date){
+      const day = new Date(date+'T00:00:00Z');
+      day.setUTCDate(day.getUTCDate()+1);
+      return day.toISOString().slice(0,10);
+    }
+    function add(kind, title, start, end=start){
+      if(!start || !end || end < start) throw Error('Invalid dates');
+      events.set(kind+'-'+compact(start), {title,start,end:next(end)});
+    }
+    try {
+      for(const w of archive.weeks || []){
+        for(const service of serviceRows){
+          if(service !== 'Weekend' && w.services?.[service] === pid)
+            add(service, service, w.weekStart, w.weekEnd);
+        }
+        if(w.weekendOwner === pid && w.weekendStart && w.weekendEnd){
+          add('weekend','Weekend call',w.weekendStart,w.weekendEnd);
+          covered.add(w.weekendStart);
+          covered.add(w.weekendEnd);
+        }
+      }
+      for(const n of archive.nightAssignments || []){
+        if(n.owner === pid && !covered.has(n.date))
+          add('call',n.weekend ? 'Weekend call' : 'Night call',n.date);
+      }
+    } catch {
+      return alert('Check the published schedule dates before exporting.');
+    }
+    if(!events.size) return alert('No assignments for you in this schedule.');
+    const stamp = new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d+Z$/, 'Z');
+    const lines = ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//PRH//Physician Schedule//EN','CALSCALE:GREGORIAN'];
+    for(const [key,event] of events){
+      lines.push('BEGIN:VEVENT','UID:'+encodeURIComponent(pid)+'-'+key+'@prh-scheduler.invalid',
+        'DTSTAMP:'+stamp,'DTSTART;VALUE=DATE:'+compact(event.start),
+        'DTEND;VALUE=DATE:'+compact(event.end),'SUMMARY:PRH '+event.title,
+        'TRANSP:TRANSPARENT','END:VEVENT');
+    }
+    lines.push('END:VCALENDAR');
+    // Property values here are ASCII. Fold long UIDs at the iCalendar byte limit.
+    const body = lines.map(line=>line.match(/.{1,74}/g).join('\r\n ')).join('\r\n')+'\r\n';
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([body],{type:'text/calendar;charset=utf-8'}));
+    link.download = ['PRH',encodeURIComponent(pid),'schedule',archive.weeks?.[0]?.weekStart || archive.start].join('-')+'.ics';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(()=>URL.revokeObjectURL(link.href),60000);
   }
 
   function exportMasterExcel(){
@@ -3099,11 +3168,12 @@ function renderPhysicianSchedule(state,pid){
             </tr>`;
             }).join('')}
           </tbody>
-        </table>
-        <div style="margin-top:12px;display:flex;gap:10px">
+        </table></div>
+        <div style="margin-top:12px;display:flex;gap:10px;flex-wrap:wrap">
           <button class="btn" id="physExportMasterExcel" aria-label="Export Master Schedule as CSV" title="Export Master Schedule as CSV">CSV</button>
           <button class="btn" id="physExportMasterPDF" aria-label="Export Master Schedule as PDF" title="Export Master Schedule as PDF">PDF</button>
-        </div></div>
+          ${calendarButton()}
+        </div>
       </div>`;
   }
   function renderPhysicianCalls(state,pid){
@@ -3158,9 +3228,10 @@ function renderPhysicianSchedule(state,pid){
             </div>
           </div>
         </div>
-        <div style="margin-top:12px;display:flex;gap:10px">
+        <div style="margin-top:12px;display:flex;gap:10px;flex-wrap:wrap">
           <button class="btn" id="physExportNightExcel" aria-label="Export Night Call as CSV" title="Export Night Call as CSV">CSV</button>
           <button class="btn" id="physExportNightPDF" aria-label="Export Night Call as PDF" title="Export Night Call as PDF">PDF</button>
+          ${calendarButton()}
         </div>
       </div>
     </div>`;
