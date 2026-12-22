@@ -2092,7 +2092,7 @@ function chipForOwner(state, ownerId, kind=''){
     return `
       <div class="page-shell">
         <aside class="sidebar">
-          <div class="brand">Department Scheduling</div>
+          <div class="brand">PRH Internal Medicine Scheduling</div>
           <div class="brand-sub">${safe(subtitle)}</div>
           <nav class="side-nav">
             ${tabs.map(t => `<button data-tab="${t.key}" class="${t.active?'active':''}">${safe(t.label)}</button>`).join('')}
@@ -2131,7 +2131,7 @@ function chipForOwner(state, ownerId, kind=''){
   function renderIndex(){
     document.body.innerHTML = `
       <div class="home-shell">
-        <div class="brand">Department Scheduling</div>
+        <div class="brand">PRH Internal Medicine Scheduling</div>
         <p class="subtitle">Open the tool you need. All pages share the same local saved state.</p>
         <div class="home-grid">
           <a class="portal-link" href="admin.html"><h2>Admin Dashboard</h2><div>Generate, review, validate, override, and publish.</div></a>
@@ -2290,7 +2290,7 @@ function chipForOwner(state, ownerId, kind=''){
       <div class="detail-box">
         <strong>Lowest Current Burden</strong>
         <div class="list" style="margin-top:10px">
-          ${fairness.map(f => `<div class="list-item"><strong>${safe(f.name)}</strong><div class="small">Composite ${f.compositeScore} · ICU ${f.icuWeeks} · Weekends ${f.weekends} · Nights ${f.nightCalls}</div></div>`).join('') || '<div class="small">Generate a draft to see fairness.</div>'}
+          ${fairness.map(f => `<div class="list-item"><strong>${safe(f.name)}</strong><div class="small">ICU ${f.icuWeeks} · Weekends ${f.weekends} · Nights ${f.nightCalls}</div></div>`).join('') || '<div class="small">Generate a draft to see fairness.</div>'}
         </div>
       </div>`;
   }
@@ -2591,7 +2591,6 @@ function chipForOwner(state, ownerId, kind=''){
               <th>Major Weeks</th>
               <th>Weekday Call</th>
               <th>Weekend Call</th>
-              <th>Composite</th>
             </tr>
           </thead>
           <tbody>
@@ -2605,7 +2604,6 @@ function chipForOwner(state, ownerId, kind=''){
                 <td>${majorTotal}</td>
                 <td>${r.nightCalls} <span class="small">(${r.weighted.nightCalls})</span></td>
                 <td>${r.weekends} <span class="small">(${r.weighted.weekends})</span></td>
-                <td><strong>${safe(String(r.compositeScore))}</strong></td>
               </tr>`;
             }).join('')}
           </tbody>
@@ -2627,7 +2625,7 @@ function chipForOwner(state, ownerId, kind=''){
   function renderPhysicianSummary(state, summary){
     const requestsByPerson = {};
     (state.requests||[]).filter(r => r.status === 'approved').forEach(r => { requestsByPerson[r.personId] = (requestsByPerson[r.personId] || 0) + 1; });
-    return `<div class="selector-grid">${(summary.fairnessSummary||[]).map(r => `<div class="card"><div class="section-title"><h2>${safe(r.name)}</h2>${badge(`Score ${r.compositeScore}`)}</div><div class="small">Approved requests: ${requestsByPerson[r.id] || 0}</div><div class="small">Weekly services ${r.weeklyServices} · ICU ${r.icuWeeks}</div><div class="small">Weekends ${r.weekends} · Nights ${r.nightCalls}</div></div>`).join('')}</div>`;
+    return `<div class="selector-grid">${(summary.fairnessSummary||[]).map(r => `<div class="card"><div class="section-title"><h2>${safe(r.name)}</h2></div><div class="small">Approved requests: ${requestsByPerson[r.id] || 0}</div><div class="small">Weekly services ${r.weeklyServices} · ICU ${r.icuWeeks}</div><div class="small">Weekends ${r.weekends} · Nights ${r.nightCalls}</div></div>`).join('')}</div>`;
   }
 
   function renderLocumCoverage(state){
@@ -2800,7 +2798,7 @@ function chipForOwner(state, ownerId, kind=''){
     const selectedArchive = selectedArchiveForYear(state, year);
     if(selectedArchive) window.AppPrefs.set('physPublishedArchiveId', selectedArchive.id);
     const myWeeksOnly = window.AppPrefs.get('physMyWeeksOnly') === '1';
-    el('#topActions').innerHTML = `<div class="top-inputs"><label>Physician</label><select id="physicianSelect"><option value="" ${!currentId?'selected':''}>Select initials...</option>${state.physicians.map(p => `<option value="${p.id}" ${p.id===currentId?'selected':''}>${p.name}</option>`).join('')}</select><label>Year</label><select id="physPortalYear">${availablePortalYears(state).map(y => `<option value="${y}" ${y===year?'selected':''}>${y}</option>`).join('')}</select><label>Schedule</label><select id="physScheduleSelect">${archives.length ? archives.map(a => `<option value="${a.id}" ${selectedArchive && a.id===selectedArchive.id?'selected':''}>${safe(archivePeriodLabel(a))}</option>`).join('') : `<option value="">No Published Schedule</option>`}</select><label style="display:inline-flex;align-items:center;gap:8px;margin-left:8px"><input type="checkbox" id="physMyWeeksOnly" ${myWeeksOnly?'checked':''}> My Weeks Only</label></div>`;
+    el('#topActions').innerHTML = `<div class="top-inputs"><label for="physicianSelect">Physician</label><select id="physicianSelect"><option value="" ${!currentId?'selected':''}>Select your initials</option>${state.physicians.map(p => `<option value="${p.id}" ${p.id===currentId?'selected':''}>${p.name}</option>`).join('')}</select><label>Year</label><select id="physPortalYear">${availablePortalYears(state).map(y => `<option value="${y}" ${y===year?'selected':''}>${y}</option>`).join('')}</select><label>Schedule</label><select id="physScheduleSelect">${archives.length ? archives.map(a => `<option value="${a.id}" ${selectedArchive && a.id===selectedArchive.id?'selected':''}>${safe(archivePeriodLabel(a))}</option>`).join('') : `<option value="">No Published Schedule</option>`}</select><label style="display:inline-flex;align-items:center;gap:8px;margin-left:8px"><input type="checkbox" id="physMyWeeksOnly" ${myWeeksOnly?'checked':''}> My Weeks Only</label></div>`;
     renderPhysicianSummaryBar(currentId);
     let active = window.AppPrefs.get('physActiveTab') || 'myschedule';
     attachTabBehavior(tab => { active=tab; window.AppPrefs.set('physActiveTab', tab); draw(); });
@@ -2871,7 +2869,6 @@ function chipForOwner(state, ownerId, kind=''){
     const approved = (state.requests||[]).filter(r => r.personId===pid && r.status==='approved').length;
     el('#summaryBar').innerHTML = `
       <div class="summary-grid" style="grid-template-columns:repeat(5,1fr)">
-        <div class="card stat-card"><h3>Composite Score</h3><div class="stat-value">${row.compositeScore}</div></div>
         <div class="card stat-card"><h3>Weekly Services</h3><div class="stat-value">${row.weeklyServices}</div></div>
         <div class="card stat-card"><h3>ICU Weeks</h3><div class="stat-value">${row.icuWeeks}</div></div>
         <div class="card stat-card"><h3>Weekends</h3><div class="stat-value">${row.weekends}</div></div>
@@ -3551,7 +3548,7 @@ function renderPhysicianSchedule(state,pid){
     const state = S();
     const publishedWeeks = state.publishedWeeks?.length ? state.publishedWeeks : state.draftWeeks;
     const publishedNights = state.publishedNightManual?.length ? state.publishedNightManual : state.draftNightManual;
-    document.body.innerHTML = `<div class="mobile-shell"><div class="brand">Department Scheduling</div><p class="subtitle">Read only mobile snapshot</p><div class="card-grid-2"><div class="card"><div class="section-title"><h2>Upcoming Weekends</h2></div><div class="list">${(publishedWeeks||[]).slice(0,6).map(w => `<div class="list-item"><strong>${safe(w.weekendStart)}</strong><div>${chipForOwner(state,w.weekendOwner,'weekend')}</div></div>`).join('') || '<div class="list-item">No schedule loaded.</div>'}</div></div><div class="card"><div class="section-title"><h2>Upcoming Night Calls</h2></div><div class="list">${(publishedNights||[]).filter(n=>!n.weekend).slice(0,10).map(n => `<div class="list-item"><strong>${safe(n.date)}</strong><div>${chipForOwner(state,n.owner)}</div></div>`).join('') || '<div class="list-item">No nights loaded.</div>'}</div></div></div><div class="card" style="margin-top:14px"><div class="section-title"><h2>Master Schedule Snapshot</h2></div>${renderMasterSchedule({ ...state, draftWeeks: publishedWeeks })}</div></div>`;
+    document.body.innerHTML = `<div class="mobile-shell"><div class="brand">PRH Internal Medicine Scheduling</div><p class="subtitle">Read only mobile snapshot</p><div class="card-grid-2"><div class="card"><div class="section-title"><h2>Upcoming Weekends</h2></div><div class="list">${(publishedWeeks||[]).slice(0,6).map(w => `<div class="list-item"><strong>${safe(w.weekendStart)}</strong><div>${chipForOwner(state,w.weekendOwner,'weekend')}</div></div>`).join('') || '<div class="list-item">No schedule loaded.</div>'}</div></div><div class="card"><div class="section-title"><h2>Upcoming Night Calls</h2></div><div class="list">${(publishedNights||[]).filter(n=>!n.weekend).slice(0,10).map(n => `<div class="list-item"><strong>${safe(n.date)}</strong><div>${chipForOwner(state,n.owner)}</div></div>`).join('') || '<div class="list-item">No nights loaded.</div>'}</div></div></div><div class="card" style="margin-top:14px"><div class="section-title"><h2>Master Schedule Snapshot</h2></div>${renderMasterSchedule({ ...state, draftWeeks: publishedWeeks })}</div></div>`;
   }
 
   document.addEventListener('DOMContentLoaded', async () => {
@@ -3593,7 +3590,7 @@ function renderPhysicianSchedule(state,pid){
       });
     }catch(err){
       console.error(err);
-      document.body.innerHTML = `<div class="home-shell"><div class="brand">Department Scheduling</div><p class="subtitle">The page failed to render.</p><pre class="card">${safe(err.stack || String(err))}</pre></div>`;
+      document.body.innerHTML = `<div class="home-shell"><div class="brand">PRH Internal Medicine Scheduling</div><p class="subtitle">The page failed to render.</p><pre class="card">${safe(err.stack || String(err))}</pre></div>`;
     }
   });
 })();

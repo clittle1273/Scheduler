@@ -176,18 +176,38 @@ body:has(#publishNowBtn) #publishBtn{display:none}
 button[aria-label$=" month"]{min-width:42px;padding:4px 12px;font:500 23px/1 system-ui}
 button[aria-label$=" month"]:disabled{opacity:.52;cursor:default}
 }
-/* Reserve the existing Clear Draft slot, including when the toolbar wraps. */
-@media screen and (min-width:901px){
+@media screen {
+.sidebar .brand{font-size:16px;padding-inline:5px;gap:9px;text-wrap:balance}
 [data-page=admin] #topActions{width:100%}
-#generateBtn{min-width:123px}
-[data-page=admin] .top-inputs:after{content:"";flex:0 0 143.125px;height:38px}
-#clearDraftBtn,#publishBtn{order:1}
+.draft-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:min(100%,352px);gap:8px;grid-column:1/-1}
+.top-inputs .draft-actions button{width:100%;height:42px;padding:0 4px;white-space:nowrap}
+@media(max-width:900px){
+ .sidebar .brand{display:flex;justify-content:center;font-size:15px;margin:0 0 8px;padding:0 0 10px}
+ .sidebar .brand:before{width:20px;height:20px}
+ [data-page=admin] .top-inputs{grid-template-columns:repeat(2,minmax(0,1fr))}
+ [data-page=admin] .top-inputs label{grid-row:1}
+ [data-page=admin] .top-inputs input{width:100%;min-width:0}
+ .draft-actions{width:100%}
+ .top-inputs .draft-actions button{height:44px}
 }
-@media screen and (max-width:900px){
-[data-page=admin] #generateBtn{grid-column:1/-1}
-[data-page=admin] #clearDraftBtn{grid-column:1}
-[data-page=admin] #publishBtn{grid-column:2}
+@media(max-width:365px){
+ .draft-actions{gap:5px}
+ .top-inputs .draft-actions button{font-size:12px}
 }
-@media screen and (min-width:651px) and (max-width:900px){
-[data-page=admin] .top-inputs{width:313.40625px;max-width:100%}
+}
+@media screen {
+.top-inputs label[for="physicianSelect"]{font-size:15px;font-weight:650;color:var(--text)}
+.top-inputs #physicianSelect{
+  width:258px;max-width:100%;min-width:0;min-height:56px;
+  font-size:22px;font-weight:700;letter-spacing:.035em;padding:10px 16px;
+  color:#123e94;background:#edf4ff;border:2px solid #4274d9;border-radius:10px
+}
+.top-inputs #physicianSelect:has(option[value=""]:checked){font-size:17px;letter-spacing:normal}
+#physicianSelect option{font-size:19px;color:var(--text);background:white}
+[data-page=physician] .top-inputs{align-items:center}
+@media(max-width:900px){
+ [data-page=physician] #topActions{width:100%}
+ [data-page=physician] .top-inputs{grid-template-columns:auto minmax(0,1fr)}
+ .top-inputs #physicianSelect{width:100%}
+}
 }
