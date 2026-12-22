@@ -2699,6 +2699,52 @@ function chipForOwner(state, ownerId, kind=''){
       </div>`;
   }
 
+  // Keep the original cell and its listeners intact while editing.
+  function openAssignmentEditor(title, everyone, current, save){
+    const dialog = document.createElement('dialog');
+    dialog.className = 'inline-cell-editor';
+    dialog.setAttribute('aria-labelledby','assignmentTitle');
+    dialog.style.cssText = 'width:min(360px,92vw);padding:20px;border:1px solid var(--line);border-radius:14px;color:var(--text);box-shadow:0 12px 48px #10234340';
+    dialog.innerHTML = `
+      <h2 id="assignmentTitle" style="margin:0 0 16px;font-size:18px"></h2>
+      <label>Assigned to
+        <select class="field inline-cell-select" style="display:block;width:100%;font-size:16px;min-height:44px;margin:6px 0 18px"></select>
+      </label>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <button type="button" class="btn inline-cancel" style="min-height:44px">Cancel</button>
+        <button type="button" class="btn primary inline-save" style="min-height:44px">Save</button>
+      </div>`;
+    dialog.querySelector('h2').textContent = title;
+    const select = dialog.querySelector('select');
+    select.add(new Option('Leave Unfilled',''));
+    for(const p of everyone){
+      const suffix = p.type==='locum' ? ' ('+(p.initials || 'Locum')+')' : '';
+      select.add(new Option(p.name+suffix,p.id));
+    }
+    if(current && !everyone.some(p=>p.id===current))
+      select.add(new Option(current+' (current)',current));
+    select.value = current || '';
+    dialog.onclose = () => dialog.remove();
+    dialog.querySelector('.inline-cancel').onclick = () => dialog.close();
+    dialog.querySelector('.inline-save').onclick = () => {
+      if(!dialog.open) return;
+      const owner = select.value;
+      dialog.close();
+      if(owner !== (current || '')) save(owner);
+    };
+    document.body.appendChild(dialog);
+    dialog.showModal();
+  }
+
+  function refreshAssignmentTab(tab){
+    const left = el('.fit-master')?.scrollLeft || 0;
+    const top = window.scrollY;
+    renderAdmin();
+    el('.side-nav button[data-tab="'+tab+'"]').click();
+    if(el('.fit-master')) el('.fit-master').scrollLeft = left;
+    window.scrollTo(0,top);
+  }
+
   function bindMasterSchedule(){
     els('[data-jump]').forEach(btn => btn.addEventListener('click', () => {
       const target = btn.dataset.jump;
@@ -2743,31 +2789,10 @@ function chipForOwner(state, ownerId, kind=''){
       const everyone = (['Weekend','ICU','GIM'].includes(target) ? window.SchedulerEngine.getEligibleOwnersForWeek(state,week,target)
         : [...state.physicians, ...state.locums]).sort((a,b) => a.name.localeCompare(b.name));
       const currentOwner = target === 'Weekend' ? week.weekendOwner : week.services[target];
-      cell.dataset.originalHtml = cell.innerHTML;
-      cell.innerHTML = `
-        <div class="inline-cell-editor">
-          <select class="field inline-cell-select">
-            <option value="">Leave Unfilled</option>
-            ${everyone.map(p => `<option value="${p.id}" ${p.id===currentOwner?'selected':''}>${safe(p.name)}${p.type==='locum' ? (p.initials ? ` (${safe(p.initials)})` : ' (Locum)') : ''}</option>`).join('')}
-          </select>
-          <div class="inline-actions" style="margin-top:6px;justify-content:center">
-            <button class="btn primary inline-save">Save</button>
-            <button class="btn inline-cancel">Cancel</button>
-          </div>
-        </div>`;
-      cell.querySelector('.inline-cancel').onclick = ev => {
-        ev.stopPropagation();
-        cell.innerHTML = cell.dataset.originalHtml || '';
-        bindMasterSchedule();
-      };
-      cell.querySelector('.inline-save').onclick = ev => {
-        ev.stopPropagation();
-        const ownerId = cell.querySelector('.inline-cell-select').value;
-        const fresh = S();
-        window.SchedulerEngine.applyWeekOverride(fresh, week.weekStart, target, ownerId);
-        renderAdmin();
-        const tab = el('.side-nav button[data-tab="master"]'); if(tab) tab.click();
-      };
+      openAssignmentEditor(target+' · Week of '+week.weekStart, everyone, currentOwner, ownerId => {
+        window.SchedulerEngine.applyWeekOverride(S(), week.weekStart, target, ownerId);
+        refreshAssignmentTab('master');
+      });
     }));
   }
 
@@ -2836,33 +2861,13 @@ function chipForOwner(state, ownerId, kind=''){
         return;
       }
       const everyone = window.SchedulerEngine.getEligibleOwnersForNight(state,entry).sort((a,b) => a.name.localeCompare(b.name));
-      cell.dataset.originalHtml = cell.innerHTML;
-      cell.innerHTML = `
-        <div class="day-num">${safe(entry.date.slice(-2))}</div>
-        <div class="inline-cell-editor" style="margin-top:4px">
-          <select class="field inline-cell-select">
-            <option value="">Leave Unfilled</option>
-            ${everyone.map(p => `<option value="${p.id}" ${p.id===entry.owner?'selected':''}>${safe(p.name)}${p.type==='locum' ? (p.initials ? ` (${safe(p.initials)})` : ' (Locum)') : ''}</option>`).join('')}
-          </select>
-          <div class="inline-actions" style="margin-top:6px;justify-content:center">
-            <button class="btn primary inline-save">Save</button>
-            <button class="btn inline-cancel">Cancel</button>
-          </div>
-        </div>`;
-      cell.querySelector('.inline-cancel').onclick = ev => {
-        ev.preventDefault();
-        ev.stopPropagation();
-        renderAdmin();
-        const tab = el('.side-nav button[data-tab="night"]'); if(tab) tab.click();
-      };
-      cell.querySelector('.inline-save').onclick = ev => {
-        ev.stopPropagation();
-        const ownerId = cell.querySelector('.inline-cell-select').value;
-        const fresh = S();
-        window.SchedulerEngine.applyNightOverride(fresh, entry.date, ownerId);
-        renderAdmin();
-        const tab = el('.side-nav button[data-tab="night"]'); if(tab) tab.click();
-      };
+      const title = entry.weekend && relatedWeek
+        ? 'Weekend call · '+relatedWeek.weekendStart+' to '+relatedWeek.weekendEnd
+        : 'Night call · '+entry.date;
+      openAssignmentEditor(title, everyone, entry.owner, ownerId => {
+        window.SchedulerEngine.applyNightOverride(S(), entry.date, ownerId);
+        refreshAssignmentTab('night');
+      });
     }));
   }
 
