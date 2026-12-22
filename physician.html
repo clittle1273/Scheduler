@@ -286,6 +286,36 @@ thead .service-header{color:#fff!important}
 </style>
 <script src="./supabase.js?v=audit-20261220"></script>
 <link rel="stylesheet" href="./scheduler.css">
+<style>
+.agenda{max-width:760px;margin:0 auto}
+.agenda h3{font-size:13px;letter-spacing:.07em;text-transform:uppercase;color:#476180;margin:20px 0 6px}
+.agenda-list{padding:0;margin:0;list-style:none}
+.agenda-list li{display:grid;grid-template-columns:minmax(112px,38%) 1fr;align-items:center;gap:10px;padding:14px 4px;font-size:16px}
+.agenda-list li+li{border-top:1px solid var(--line)}
+.agenda-list small{display:block;font-size:13px;color:#526780;font-weight:450;margin-top:2px}
+.agenda-duty{border-left:4px solid var(--duty);padding:5px 0 5px 12px;font-weight:650}
+.agenda-now{background:#eff5ff;border-radius:12px;padding:0 10px}
+.agenda summary{cursor:pointer;color:#2459ce;font-weight:600;padding:16px 0 6px}
+#summaryBar[hidden]{display:none!important}
+.main-panel[data-view=myschedule] label:has(#physMyWeeksOnly),.main-panel[data-view=calls] label:has(#physMyWeeksOnly){display:none!important}
+.physician-night-export-month .day-cell.mine{background:#e5efff;box-shadow:inset 0 0 0 2px #2459ce}
+.night-month-nav button{min-width:44px;min-height:44px;font-size:21px}
+@media screen and (max-width:650px){
+ .main-panel:is([data-view=myschedule],[data-view=calls]) .title-block{display:none}
+ .main-panel:is([data-view=myschedule],[data-view=calls]) .topbar{margin-bottom:10px;padding:0;border:0}
+ .main-panel:is([data-view=myschedule],[data-view=calls]) .top-inputs{gap:6px}
+ .main-panel:is([data-view=myschedule],[data-view=calls]) select{min-width:0;width:100%;max-width:100%;height:44px;min-height:44px!important;padding:5px 8px!important}
+ .agenda .section-title{gap:6px}
+ .agenda h2{font-size:20px}
+ .agenda-list li{font-size:15px}
+ .physician-night-export-month .day-note,.physician-night-export-month .month-header{display:none}
+ .month-card.physician-night-export-month{padding:0;border:none}
+ .physician-night-export-month .month-grid{gap:2px}
+ .physician-night-export-month .month-grid .day-cell{padding:5px 0;min-width:0;min-height:54px;gap:3px;border-radius:7px}
+ .physician-night-export-month .day-cell .assign-chip{display:block;max-width:100%;font-size:12px;line-height:1.3;text-align:center;white-space:normal;overflow-wrap:anywhere;padding:1px 0;border:none;background:none;box-shadow:none}
+ .physician-night-export-month .day-cell.mine .assign-chip{color:#123e94;font-weight:800}
+}
+</style>
 </head>
 <body data-page="physician">
 <script>window.PAGE_TYPE='physician';</script>
@@ -2817,6 +2847,9 @@ function chipForOwner(state, ownerId, kind=''){
     if(el('#physMyWeeksOnly')) el('#physMyWeeksOnly').onchange = e => { window.AppPrefs.set('physMyWeeksOnly', e.target.checked ? '1' : '0'); renderPhysician(); const tab=el('.side-nav button[data-tab="schedule"]'); if(tab) tab.click(); };
     function draw(){
       const fresh = S(); const pid = window.AppPrefs.get('schedPhysicianSelected') || currentId;
+      if(!currentId) return;
+      el('.main-panel').dataset.view = active;
+      el('#summaryBar').hidden = active==='myschedule' || active==='calls';
       if(active==='myschedule'){
         el('#mainContent').innerHTML = renderMySchedule(fresh,pid);
       } else if(active==='schedule'){
@@ -2888,52 +2921,49 @@ function chipForOwner(state, ownerId, kind=''){
 
   
   function renderMySchedule(state,pid){
-    const selectedArchive = selectedArchiveForYear(state, selectedPortalYear(state));
-    const weeks = selectedArchive?.weeks || [];
-    if(!weeks.length) return `<div class="card"><strong>No published schedule available for the selected year.</strong></div>`;
-    const rows = weeks.map(w => {
-      const services = ['ICU','GIM','CAR1','CAR2','Resp','Nephro','OP1','OP2','OP3','Echo']
-        .filter(service => w.services?.[service] === pid);
-      const weekend = w.weekendOwner === pid;
-      const nights = (selectedArchive?.nightAssignments || []).filter(n => n.owner === pid && n.date >= w.weekStart && n.date <= w.weekEnd);
-      if(!services.length && !weekend && !nights.length) return null;
-      return { weekStart:w.weekStart, weekEnd:w.weekEnd, services, weekend, nights, current:isCurrentWeekRange(w.weekStart, w.weekEnd) };
-    }).filter(Boolean);
-
-    const current = rows.find(r => r.current) || rows.find(r => r.weekStart >= todayIso()) || rows[0];
-    const upcoming = rows.filter(r => r !== current && r.weekEnd >= todayIso());
-
-    return `<div class="stack">
-      ${current ? `<div class="card current-schedule-card">
-        <div class="section-title"><h2>My Schedule</h2>${badge(selectedArchive ? archivePeriodLabel(selectedArchive) : 'Read only')}</div>
-        <div style="margin:10px 0">${calendarButton()} <span class="small">All my services and calls in this schedule · .ics</span></div>
-        <div class="upcoming-label">Current Week</div>
-        <div class="list-item current-item">
-          <strong>${safe(fmtDate(current.weekStart))} to ${safe(fmtDate(current.weekEnd))}</strong>
-          <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
-            ${current.services.map(s => servicePill(s)).join('')}
-            ${current.weekend ? servicePill('Weekend') : ''}
-            ${current.nights.map(n => servicePill(n.weekend ? `Weekend Call ${fmtDate(n.date)}` : `Call ${fmtDate(n.date)}`, 'call')).join('')}
-          </div>
-        </div>
-      </div>` : ''}
-      <div class="card">
-        <div class="section-title"><h2>Weeks to Come</h2>${badge(`${upcoming.length} upcoming`)}</div>
-        <div class="list">
-          ${upcoming.length ? upcoming.map(r => `<div class="list-item ${r.current ? 'current-item' : ''}">
-            <strong>${safe(fmtDate(r.weekStart))} to ${safe(fmtDate(r.weekEnd))}</strong>
-            <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
-              ${r.services.map(s => servicePill(s)).join('')}
-              ${r.weekend ? servicePill('Weekend') : ''}
-              ${r.nights.map(n => servicePill(n.weekend ? `Weekend Call ${fmtDate(n.date)}` : `Call ${fmtDate(n.date)}`, 'call')).join('')}
-            </div>
-          </div>`).join('') : '<div class="list-item">No future assignments in the selected schedule.</div>'}
-        </div>
-      </div>
-    </div>`;
+    const archive = selectedArchiveForYear(state, selectedPortalYear(state));
+    if(!archive || !pid) return '<div class="card">No published schedule available.</div>';
+    let events;
+    try { events = [...personalEvents(archive,pid).values()].sort((a,b)=>a.start.localeCompare(b.start)); }
+    catch { return '<div class="card">Check the dates in this published schedule.</div>'; }
+    const today = todayIso();
+    const sunday = new Date(today+'T12:00:00Z');
+    sunday.setUTCDate(sunday.getUTCDate()+(7-sunday.getUTCDay())%7);
+    const cutoff = sunday.toISOString().slice(0,10);
+    const past = events.filter(e=>e.last<today);
+    const week = events.filter(e=>e.last>=today && e.start<=cutoff);
+    const later = events.filter(e=>e.start>cutoff);
+    const format = (date,opts)=>new Date(date+'T12:00:00').toLocaleDateString('en-US',opts);
+    function list(items){
+      return '<ul class="agenda-list">'+items.map(e=>{
+        const short = d=>format(d,{month:'short',day:'numeric'});
+        const day = d=>format(d,{weekday:'short'});
+        const single = e.start===e.last;
+        const dates = short(e.start)+(single?'':'–'+(e.start.slice(0,7)===e.last.slice(0,7)?Number(e.last.slice(-2)):short(e.last)));
+        const days = single ? format(e.start,{weekday:'long'}) : day(e.start)+' – '+day(e.last);
+        const kind = e.kind.startsWith('OP')?'op':e.kind.toLowerCase();
+        return `<li><div><strong>${dates}</strong><small>${days}</small></div>
+          <div class="agenda-duty" style="--duty:var(--svc-${kind},#4565a5)">${safe(e.title)}${today===e.start && single?'<small>Today</small>':''}</div></li>`;
+      }).join('')+'</ul>';
+    }
+    function months(items){
+      const groups = new Map();
+      for(const e of items){
+        const label = format(e.start,{month:'long',year:'numeric'});
+        if(!groups.has(label)) groups.set(label,[]);
+        groups.get(label).push(e);
+      }
+      return [...groups].map(([label,rows])=>`<h3>${label}</h3>${list(rows)}`).join('');
+    }
+    return `<section class="card agenda">
+      <div class="section-title"><h2>My Schedule</h2>${events.length?calendarButton():''}</div>
+      ${week.length?'<h3>This week</h3><div class="agenda-now">'+list(week)+'</div>':''}
+      ${months(later)}
+      ${!week.length && !later.length?'<p>No upcoming assignments in the selected schedule.</p>':''}
+      ${past.length?`<details><summary>Past assignments</summary>${months(past)}</details>`:''}
+    </section>`;
   }
 
-  
   function getPhysicianSelectedArchiveState(){
     const state = S();
     const archive = selectedArchiveForYear(state, selectedPortalYear(state));
@@ -2960,8 +2990,7 @@ function chipForOwner(state, ownerId, kind=''){
     return `<button type="button" class="btn" id="physCalendar" title="Download ${scope} for the selected schedule (.ics)" aria-label="Export ${scope} to Calendar">Calendar</button>`;
   }
 
-  function exportPersonalCalendar(archive, pid){
-    if(!pid || !archive) return alert('Select a physician and published schedule first.');
+  function personalEvents(archive,pid){
     const events = new Map(), covered = new Set();
     function compact(date){ return date.replaceAll('-',''); }
     function next(date){
@@ -2971,24 +3000,30 @@ function chipForOwner(state, ownerId, kind=''){
     }
     function add(kind, title, start, end=start){
       if(!start || !end || end < start) throw Error('Invalid dates');
-      events.set(kind+'-'+compact(start), {title,start,end:next(end)});
+      events.set(kind+'-'+compact(start), {kind,title,start,last:end,end:next(end)});
     }
-    try {
-      for(const w of archive.weeks || []){
-        for(const service of serviceRows){
-          if(service !== 'Weekend' && w.services?.[service] === pid)
-            add(service, service, w.weekStart, w.weekEnd);
-        }
-        if(w.weekendOwner === pid && w.weekendStart && w.weekendEnd){
-          add('weekend','Weekend call',w.weekendStart,w.weekendEnd);
-          covered.add(w.weekendStart);
-          covered.add(w.weekendEnd);
-        }
+    for(const w of archive.weeks || []){
+      for(const service of serviceRows){
+        if(service !== 'Weekend' && w.services?.[service] === pid)
+          add(service, service, w.weekStart, w.weekEnd);
       }
-      for(const n of archive.nightAssignments || []){
-        if(n.owner === pid && !covered.has(n.date))
-          add('call',n.weekend ? 'Weekend call' : 'Night call',n.date);
+      if(w.weekendOwner === pid && w.weekendStart && w.weekendEnd){
+        add('weekend','Weekend call',w.weekendStart,w.weekendEnd);
+        covered.add(w.weekendStart);
+        covered.add(w.weekendEnd);
       }
+    }
+    for(const n of archive.nightAssignments || []){
+      if(n.owner === pid && !covered.has(n.date))
+        add('call',n.weekend ? 'Weekend call' : 'Night call',n.date);
+    }
+    return events;
+  }
+  function exportPersonalCalendar(archive, pid){
+    if(!pid || !archive) return alert('Select a physician and published schedule first.');
+    const compact = date=>date.replaceAll('-','');
+    let events;
+    try { events = personalEvents(archive,pid);
     } catch {
       return alert('Check the published schedule dates before exporting.');
     }
@@ -3182,19 +3217,12 @@ function renderPhysicianSchedule(state,pid){
     if(!nights.length) return `<div class="card"><strong>No night call schedule available for the selected year.</strong></div>`;
     const months = Array.from(new Set(nights.map(n => n.date.slice(0,7)))).sort();
     const byDate = Object.fromEntries(nights.map(n => [n.date, n]));
-    const myByMonth = Object.fromEntries(months.map(m => [m, nights.filter(n => n.owner===pid && n.date.slice(0,7)===m).length]));
     const storedMonth = window.AppPrefs.get('physNightMonth') || '';
     const activeMonth = months.includes(storedMonth) ? storedMonth : (months[0] || '');
     const activeIndex = Math.max(0, months.indexOf(activeMonth));
     const monthKey = months[activeIndex];
 
     return `<div class="stack">
-      <div class="card">
-        <div class="section-title"><h2>My Call Count by Month</h2>${badge(selectedArchive ? archivePeriodLabel(selectedArchive) : 'Read only')}</div>
-        <div class="selector-grid">
-          ${months.map(m => `<div class="card stat-card ${m===monthKey ? 'current-item' : ''}"><h3>${safe(monthLabel(m))}</h3><div class="stat-value">${myByMonth[m] || 0}</div><div class="stat-sub">Total calls</div></div>`).join('')}
-        </div>
-      </div>
       <div class="card">
         <div class="section-title"><h2>Night Call Calendar</h2>${badge('Read only')}</div>
         <div class="night-month-nav">
