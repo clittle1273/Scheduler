@@ -324,7 +324,7 @@ thead .service-Weekend{background:var(--svc-weekend)!important}
 #rq .rq-row:not(.rq-head){gap:5px}
 #rq .rq-row .rq-tag{font-size:11px}
 }
-</style></head>
+</style><style>.fair-choice{display:flex;background:#edf3f7;border-radius:12px;padding:4px;gap:4px;width:min(100%,370px);box-sizing:border-box}.fair-choice button{flex:1;min-height:40px;border:none;border-radius:9px;background:transparent;color:#40576c;font:600 14px system-ui;padding:6px;cursor:pointer;justify-content:center}.fair-choice button[aria-pressed=true]{background:#164961;color:white}#periodDates{font-size:13px;color:#496172;margin:10px 0 16px}</style></head>
 <body data-page="mobile">
 <script>window.PAGE_TYPE='mobile';</script>
 <script>(function(){
@@ -3176,6 +3176,43 @@ function chipForOwner(state, ownerId, kind=''){
       refresh();
     });
   }
+
+  const fairToday=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Vancouver'}).format(new Date());
+  function selectedFairnessRange(state, prefix){
+    const today=fairToday(), year=today.slice(0,4);
+    const annual=window.AppPrefs.get(prefix+'FairScope')==='year';
+    if(annual)return {start:year+'-01-01',end:year+'-12-31',annual};
+    const archives=(state.publishedArchives||[]).filter(a=>a.start&&a.end).slice().sort((a,b)=>a.start.localeCompare(b.start));
+    const selected=prefix==='admin'?null:selectedArchiveForYear(state,selectedPortalYear(state));
+    const current=archives.find(a=>a.start<=today&&a.end>=today)||archives.find(a=>a.start>today)||archives.at(-1);
+    const draft=prefix==='admin'&&state.draftWeeks?.length&&state.settings?.scheduleStart&&state.settings?.scheduleEnd;
+    const span=draft?{start:state.settings.scheduleStart,end:state.settings.scheduleEnd}:selected||current;
+    const ws=state.publishedWeeks||[];
+    return {start:span?.start||ws[0]?.weekStart||today,end:span?.end||ws.at(-1)?.weekendEnd||today,annual,empty:!span&&!ws.length};
+  }
+  function fairnessChoice(r){
+    return `<div class="fair-choice" role="group" aria-label="Fairness period">
+      <button type="button" data-period="schedule" aria-pressed="${!r.annual}">This schedule</button>
+      <button type="button" data-period="year" aria-pressed="${r.annual}">This year</button>
+    </div><p class="small" id="periodDates">${r.empty?'No schedule selected':safe(r.start)+' – '+safe(r.end)}</p>`;
+  }
+  function bindFairnessRangeControls(prefix,rerender){
+    document.querySelectorAll('[data-period]').forEach(btn=>btn.onclick=()=>{
+      window.AppPrefs.set(prefix+'FairScope',btn.dataset.period);rerender();
+    });
+  }
+
+  function mobileTotals(state){
+    const r=selectedFairnessRange(state,'mobile');
+    const archives=state.publishedArchives?.length?state.publishedArchives:[{weeks:state.publishedWeeks,nightAssignments:state.publishedNightManual}];
+    const nights=new Map(),weekends=new Map();
+    for(const a of archives){
+      for(const n of a.nightAssignments||[])if(![0,6].includes(new Date(n.date).getUTCDay()))nights.set(n.date,n.owner);
+      for(const w of a.weeks||[])weekends.set(w.weekendStart,w.weekendOwner);
+    }
+    const count=(list,id,fri=false)=>[...list].filter(([d,p])=>p===id&&d>=r.start&&d<=r.end&&(!fri||new Date(d).getUTCDay()===5)).length;
+    return fairnessChoice(r)+'<div class="small">Published assignments · Nights include Fridays. Weekends count on Saturday.</div>'+state.physicians.map(p=>`<div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px;padding:10px 0;border-bottom:1px solid #ddd"><strong>${safe(p.id)}</strong><span>Nights ${count(nights,p.id)} · Fri ${count(nights,p.id,true)} · Weekends ${count(weekends,p.id)}</span></div>`).join('');
+  }
   function renderMobile(){
     const state = S();
     const storedPhysicianId = window.AppPrefs.get('schedPhysicianSelected') || '';
@@ -3203,6 +3240,7 @@ function chipForOwner(state, ownerId, kind=''){
         </div>
       </div>
       ${currentId?'<details id="mobileRequests" style="margin-bottom:14px"><summary class="btn" style="cursor:pointer">Call Requests · '+safe(currentId)+'</summary>'+renderPersonalRequests(state,currentId)+'</details>':''}
+      <details class="card" style="margin-bottom:14px"><summary style="cursor:pointer;font-weight:650">Fairness</summary><div id="mobileTotals">${mobileTotals(state)}</div></details>
       ${renderMySchedule(state, currentId)}
       <div class="card" style="margin-top:14px">
         <div class="section-title"><h2>Night Call Calendar</h2>${badge('Read only')}</div>
@@ -3239,6 +3277,8 @@ function chipForOwner(state, ownerId, kind=''){
         ` : '<div class="list-item">No night call schedule available.</div>'}
       </div>
     </div>`;
+    function updateTotals(){el('#mobileTotals').innerHTML=mobileTotals(state);bindFairnessRangeControls('mobile',updateTotals)}
+    bindFairnessRangeControls('mobile',updateTotals);
     if(currentId)bindPersonalRequests(currentId);
     const ps = document.querySelector('#mobilePhysicianSelect');
     if(ps) ps.onchange = e => { if(e.target.value) window.AppPrefs.set('schedPhysicianSelected', e.target.value); else window.AppPrefs.remove('schedPhysicianSelected'); renderMobile(); };

@@ -378,7 +378,7 @@ thead .service-header{color:#fff!important}
 #rq .rq-row:not(.rq-head){gap:5px}
 #rq .rq-row .rq-tag{font-size:11px}
 }
-</style></head>
+</style><style>.fair-choice{display:flex;background:#edf3f7;border-radius:12px;padding:4px;gap:4px;width:min(100%,370px);box-sizing:border-box}.fair-choice button{flex:1;min-height:40px;border:none;border-radius:9px;background:transparent;color:#40576c;font:600 14px system-ui;padding:6px;cursor:pointer;justify-content:center}.fair-choice button[aria-pressed=true]{background:#164961;color:white}#periodDates{font-size:13px;color:#496172;margin:10px 0 16px}</style></head>
 <body data-page="physician">
 <script>window.PAGE_TYPE='physician';</script>
 <script>
@@ -2595,29 +2595,31 @@ function chipForOwner(state, ownerId, kind=''){
     return !(endA < startB || startA > endB);
   }
 
-  function defaultFairnessRange(state){
-    const starts = [];
-    const ends = [];
-    (state.publishHistory || []).forEach(entry => {
-      if(entry.start) starts.push(entry.start);
-      if(entry.end) ends.push(entry.end);
+
+  const fairToday=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Vancouver'}).format(new Date());
+  function selectedFairnessRange(state, prefix){
+    const today=fairToday(), year=today.slice(0,4);
+    const annual=window.AppPrefs.get(prefix+'FairScope')==='year';
+    if(annual)return {start:year+'-01-01',end:year+'-12-31',annual};
+    const archives=(state.publishedArchives||[]).filter(a=>a.start&&a.end).slice().sort((a,b)=>a.start.localeCompare(b.start));
+    const selected=prefix==='admin'?null:selectedArchiveForYear(state,selectedPortalYear(state));
+    const current=archives.find(a=>a.start<=today&&a.end>=today)||archives.find(a=>a.start>today)||archives.at(-1);
+    const draft=prefix==='admin'&&state.draftWeeks?.length&&state.settings?.scheduleStart&&state.settings?.scheduleEnd;
+    const span=draft?{start:state.settings.scheduleStart,end:state.settings.scheduleEnd}:selected||current;
+    const ws=state.publishedWeeks||[];
+    return {start:span?.start||ws[0]?.weekStart||today,end:span?.end||ws.at(-1)?.weekendEnd||today,annual,empty:!span&&!ws.length};
+  }
+  function fairnessChoice(r){
+    return `<div class="fair-choice" role="group" aria-label="Fairness period">
+      <button type="button" data-period="schedule" aria-pressed="${!r.annual}">This schedule</button>
+      <button type="button" data-period="year" aria-pressed="${r.annual}">This year</button>
+    </div><p class="small" id="periodDates">${r.empty?'No schedule selected':safe(r.start)+' – '+safe(r.end)}</p>`;
+  }
+  function bindFairnessRangeControls(prefix,rerender){
+    document.querySelectorAll('[data-period]').forEach(btn=>btn.onclick=()=>{
+      window.AppPrefs.set(prefix+'FairScope',btn.dataset.period);rerender();
     });
-    if(state.settings?.scheduleStart) starts.push(state.settings.scheduleStart);
-    if(state.settings?.scheduleEnd) ends.push(state.settings.scheduleEnd);
-    starts.sort(); ends.sort();
-    return {
-      start: starts[0] || state.settings?.scheduleStart || '',
-      end: ends[ends.length - 1] || state.settings?.scheduleEnd || ''
-    };
   }
-
-  function selectedFairnessRange(state, storagePrefix){
-    const defaults = defaultFairnessRange(state);
-    const start = window.AppPrefs.get(`${storagePrefix}FairnessStart`) || defaults.start || '';
-    const end = window.AppPrefs.get(`${storagePrefix}FairnessEnd`) || defaults.end || '';
-    return { start, end };
-  }
-
   function aggregateFairnessRowsForRange(state, start, end){
     const map = {};
     const addRow = row => {
@@ -2670,19 +2672,6 @@ function chipForOwner(state, ownerId, kind=''){
 
   function fairnessNoteForRow(r){
     return r.id==='DC' ? '0.5 weeks/weekends/call' : (r.id==='BB' ? '0.8 ICU/call' : '1.0');
-  }
-
-  function bindFairnessRangeControls(storagePrefix, rerender){
-    const startEl = el('#fairnessStartDate');
-    const endEl = el('#fairnessEndDate');
-    if(startEl) startEl.onchange = () => {
-      window.AppPrefs.set(`${storagePrefix}FairnessStart`, startEl.value || '');
-      if(typeof rerender === 'function') rerender();
-    };
-    if(endEl) endEl.onchange = () => {
-      window.AppPrefs.set(`${storagePrefix}FairnessEnd`, endEl.value || '');
-      if(typeof rerender === 'function') rerender();
-    };
   }
 
   function renderFairness(state, summary){
@@ -2874,10 +2863,7 @@ function chipForOwner(state, ownerId, kind=''){
       <div class="stack">
         <div class="card">
           <div class="section-title"><h2>Fairness</h2>${badge('Published schedules + overlapping draft')}</div>
-          <div class="selector-grid" style="margin-bottom:12px">
-            <div><label class="small">Fairness Start Date</label><input id="fairnessStartDate" class="field" type="date" value="${safe(range.start)}" style="width:100%"></div>
-            <div><label class="small">Fairness End Date</label><input id="fairnessEndDate" class="field" type="date" value="${safe(range.end)}" style="width:100%"></div>
-          </div>
+          ${fairnessChoice(range)}
           <div class="small">${publishedCount} published schedule(s) included${includesDraft ? ' + current draft' : ''}.</div>
         </div>
         <div class="card">
