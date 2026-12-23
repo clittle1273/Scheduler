@@ -1,6 +1,6 @@
 <!doctype html>
 <html>
-<head><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-YlmZ10pFEd7vYh6N9MThSQ9FEgClAd+qg5jHbovuB2E=' 'sha256-R/XUanCGGO0IcIl20rzVVE5oQOiobyphkjooX84bRZU=' 'sha256-e9pEjeIgBUa760l9lnDmE9krWR9r2NpU7ygWMsjimqc=' 'sha256-mhrOrDrtBFIVxuUt5cBnmmLak/OGvIFgghaPMo/hjOg='; connect-src https://sptnpbtwlowhurtqhnqv.supabase.co; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'"><script src="./client.js?v=20261223c"></script><script src="./access.js?v=1"></script>
+<head><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-YlmZ10pFEd7vYh6N9MThSQ9FEgClAd+qg5jHbovuB2E=' 'sha256-R/XUanCGGO0IcIl20rzVVE5oQOiobyphkjooX84bRZU=' 'sha256-e9pEjeIgBUa760l9lnDmE9krWR9r2NpU7ygWMsjimqc=' 'sha256-QC3cex7Mlgfkpauj8xrtqUQoRHGCPli/0JaqbCmJdRQ='; connect-src https://sptnpbtwlowhurtqhnqv.supabase.co; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'"><script src="./client.js?v=20261223c"></script><script src="./access.js?v=1"></script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Admin Dashboard</title>
@@ -2909,7 +2909,7 @@ function chipForOwner(state, ownerId, kind=''){
 
   function renderMonth(state, month, entries){
     const first = new Date(month + '-01T12:00:00');
-    const startPad = first.getDay();
+    const startPad = (first.getDay()+6)%7;
     const last = new Date(first.getFullYear(), first.getMonth()+1, 0, 12);
     const days = [];
     for(let i=0;i<startPad;i++) days.push(null);
@@ -2922,7 +2922,7 @@ function chipForOwner(state, ownerId, kind=''){
       <div class="calendar-month" style="margin-bottom:14px">
         <div class="month-title">${safe(first.toLocaleDateString(undefined,{month:'long',year:'numeric'}))}</div>
         <div class="month-grid">
-          ${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(d => `<div class="day-head">${d}</div>`).join('')}
+          ${['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d => `<div class="day-head">${d}</div>`).join('')}
           ${days.map(day => {
             if(!day) return '<div class="day-cell"></div>';
             if(!state.draftWeeks.some(w=>w.weekStart<=day.date && day.date<=w.weekendEnd))
@@ -3685,10 +3685,10 @@ function renderOverrides(state){
   function renderMonthCalendar(monthKey, buildCell){
     const [y,m] = monthKey.split('-').map(Number);
     const first = new Date(y, m-1, 1);
-    const startDow = first.getDay();
+    const startDow = (first.getDay()+6)%7;
     const daysInMonth = new Date(y, m, 0).getDate();
     let html = `<div class="month-card"><div class="month-header">${safe(monthLabel(monthKey))}</div><div class="month-grid">`;
-    ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].forEach(d => { html += `<div class="day-head">${d}</div>`; });
+    ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].forEach(d => { html += `<div class="day-head">${d}</div>`; });
     for(let i=0;i<startDow;i++) html += `<div class="day-cell muted"></div>`;
     for(let day=1; day<=daysInMonth; day++){
       const dateStr = `${monthKey}-${String(day).padStart(2,'0')}`;

@@ -83,7 +83,7 @@ const localDay=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Vancouver'
 let today=localDay();
 const currentWeek=()=>Math.max(0,weeks.findLastIndex(w=>w.start<=today));
 const currentMonth=()=>Math.max(0,months.findLastIndex(m=>m<=today.slice(0,7)));
-function navigation(){ $('nav').innerHTML=(showWebTools()?(canManage?[...tabs,'Access']:tabs):tabs.filter(t=>!['Locum','Fairness'].includes(t))).map(t=>'<button data-tab="'+t+'">'+icon(t)+(t==='Access'?'Physician Access':t==='Requests'?'Call Requests':t==='Home'?'My schedule':t==='Schedule'?'Dept':t)+'</button>').join('');}
+function navigation(){ $('nav').innerHTML=(showWebTools()?(canManage?[...tabs,'Access']:tabs):tabs.filter(t=>!['Locum','Fairness'].includes(t))).map(t=>'<button data-tab="'+t+'">'+icon(t)+(t==='Access'?'Physician Access':t==='Requests'?'Call Requests':t==='Home'?'My schedule':t==='Schedule'?'Team':t)+'</button>').join('');}
 $('nav').onclick=e=>{const b=e.target.closest('button');if(b){if(saving)return;if(b.dataset.tab==='Locum'){location.assign('./locum.html?v=locum1');return}tab=b.dataset.tab;render();if(tab==='Home'&&$('#personal'))positionCalendar($('#personal'));window.scrollTo(0,0)}};
 const names={OP1:'Outpatients 1',OP2:'Outpatients 2',OP3:'Outpatients 3',CAR1:'Cardiology 1',CAR2:'Cardiology 2',Resp:'Respirology',Nephro:'Nephrology'};
 function events(p){
@@ -169,7 +169,7 @@ function home(){
   byMonth.get(a)?.push(e)
   if(a!==b)byMonth.get(b)?.push(e)
  }
- return '<div class="pc-top"><h1>My schedule</h1><button id="pc-now">Today</button><button class="link" id="export">'+icon('export')+'Export</button></div>'+
+ return '<div class="pc-top"><h1>My schedule</h1><button id="pc-now">Today</button><button class="link" id="export">'+icon('export')+'Calendar</button></div>'+
  '<div class="pc-key"><span>Service</span><span>Night call</span><span>Weekend call</span></div>'+
  '<div class="pc-scroll" id="personal" role="region" aria-label="My published assignments by month" tabindex="0">'+months.map(m=>personalMonth(m,byMonth.get(m))).join('')+'</div>'
 }
@@ -200,7 +200,7 @@ function schedule(){
 function calendar(){
  const start=months[mi]+'-01',last=new Date(Date.UTC(+start.slice(0,4),+start.slice(5,7),0)).getUTCDate();
  return title('Night call','<button class="link" id="now">This month</button>')+pager(mi,months.length,month(start))+'<div class="grid">'+
- 'Sun Mon Tue Wed Thu Fri Sat'.split(' ').map(d=>'<strong>'+d+'</strong>').join('')+'<i></i>'.repeat(day(start))+
+ 'Mon Tue Wed Thu Fri Sat Sun'.split(' ').map(d=>'<strong>'+d+'</strong>').join('')+'<i></i>'.repeat((day(start)+6)%7)+
  Array.from({length:last},(_,i)=>{const d=add(start,i);return '<div class="'+(calls[d]===pid?'mine':day(d)%6===0?'wk':'')+(d===today?' today':'')+'">'+(i+1)+'<b>'+(calls[d]??'–')+'</b></div>'}).join('')+'</div><p class="hint">Teal marks your calls. A dash is outside published dates.</p><div class="panel">'+events(pid).filter(e=>e.type!=='service'&&e.b>=start&&e.a<=add(start,last-1)).map(row).join('')+'</div>'
 }
 function fairness(){
@@ -303,7 +303,7 @@ function S(){
       else if(!response.ok)throw Error();
       else{historyRows=await response.json();notice='Request removed. Published schedules are unchanged.'}
     }catch{notice='Removal not confirmed. Refresh your requests before trying again.'}
-    finally{saving=false;buttons.forEach(x=>x.disabled=false);if(!locked)render()}
+    finally{saving=false;buttons.forEach(x=>x.disabled=false);if(!locked){render();if(!showWebTools()&&tab==='Requests')el('#view > [role=status]')?.scrollIntoView({block:'center',behavior:'instant'})}}
   }
   function renderMobileRequests(state,pid){
     const today=localDay();
@@ -328,11 +328,11 @@ function S(){
     html+='</div>';
     if(mobileRq.day){
       const items=onDay(mobileRq.day);
-      html+='<div class="mobile-rq-detail" aria-live="polite"><h3>'+safe(fmt(mobileRq.day,{weekday:'long',month:'long',day:'numeric'}))+'</h3>'+ (items.length?items.map(r=>{
+      html+='<div class="mobile-rq-detail" aria-live="polite" tabindex="-1"><h3>'+safe(fmt(mobileRq.day,{weekday:'long',month:'long',day:'numeric'}))+'</h3>'+ (items.length?items.map(r=>{
         const [label,ink,bg]=meta(r.type);
         return '<div class="mobile-rq-item"><div class="between"><span class="rq-tag" style="color:'+ink+';background:'+bg+'">'+safe(label)+'</span><strong class="'+(r.status==='denied'?'warn':'')+'">'+status(r)+'</strong></div><small>'+safe(rqDate(r.a)+(r.a===r.b?'':' – '+rqDate(r.b)))+'</small>'+(r.clashes.length?'<small class="rq-alert">Published conflict · '+safe(r.clashes.join(' • '))+'</small>':'')+removeRequestButton(r)+'</div>'
       }).join(''):'<p class="hint">No requests on this date.</p>')+'</div>';
-    }else html+='<p class="hint">Tap a date for request details.</p>';
+    }else html+='<p class="hint">Tap a marked date to view or remove its request.</p>';
     return html+'</section>';
   }
   function renderPersonalRequests(state,pid){
@@ -389,6 +389,13 @@ function S(){
     }
     return html+(shown.length?'':'<p>No requests match this view.</p>')+'</section>';
   }
+  function revealMobileRequest(){
+    if(tab!=='Requests'||showWebTools()||!mobileRq.day)return;
+    const detail=el('#rq .mobile-rq-detail');
+    if(!detail||!detail.querySelector('.mobile-rq-item'))return;
+    detail.focus({preventScroll:true});
+    detail.scrollIntoView({block:'start',behavior:'instant'});
+  }
   function bindPersonalRequests(pid){
     el('#rq').onclick=e=>e.stopPropagation();
     const refresh=()=>{
@@ -397,7 +404,7 @@ function S(){
     };
     els('#rq [data-remove-request]').forEach(x=>x.onclick=()=>removeOwnRequest(x.dataset.removeRequest));
     els('#rq [data-mobile-month]').forEach(x=>x.onclick=()=>{mobileRq.month=x.dataset.mobileMonth;mobileRq.day='';refresh()});
-    els('#rq [data-mobile-day]').forEach(x=>x.onclick=()=>{mobileRq.day=mobileRq.day===x.dataset.mobileDay?'':x.dataset.mobileDay;refresh()});
+    els('#rq [data-mobile-day]').forEach(x=>x.onclick=()=>{mobileRq.day=mobileRq.day===x.dataset.mobileDay?'':x.dataset.mobileDay;refresh();revealMobileRequest()});
     els('#rq [data-filter]').forEach(x=>x.onchange=()=>{rq[x.dataset.filter]=x.value;rq.day=rq.month='';refresh()});
     els('#rq [data-rq]').forEach(x=>x.onclick=()=>{
       const k=x.dataset.rq,v=x.dataset.value;
@@ -414,7 +421,7 @@ const requestHelp=['Time away from all assignments.','Night call only. ICU and G
 function requests(){
  const future=add(localDay(),1);
  desktopRequest??={type:0,a:'',b:'',month:future.slice(0,7)};
- return (showWebTools()?'<form class="panel web-request" id="webRequestForm"><h2>Submit Request</h2><div class="web-request-fields"><label>Request Type<select id="webKind">'+types.map((t,i)=>'<option value="'+i+'" '+(desktopRequest.type===i?'selected':'')+'>'+t+'</option>').join('')+'</select></label><label>Selected Start<input type="date" readonly id="webStart"></label><label>Selected End<input type="date" readonly id="webEnd"></label></div><p class="hint" id="webHelp"></p><div class="between"><h2>Choose Dates</h2><div class="web-month-nav"><button type="button" id="webPrev" aria-label="Previous month">‹</button><strong id="webMonth"></strong><button type="button" id="webNext" aria-label="Next month">›</button><button type="button" id="webClear">Clear range</button></div></div><div id="webCalendar" class="web-request-calendar"></div><p class="warn" role="alert"></p><div class="web-save"><button class="primary" type="submit">Save request</button></div></form>':'<div class="panel"><button class="primary wide" id="request">'+icon('plus')+'New call request</button><p class="hint">Future dates only. Remove future requests from the calendar. Contact an administrator about ongoing or past requests.</p></div>')+'<p role="status" class="status">'+notice+'</p>'+renderPersonalRequests(S(),pid)
+ return (showWebTools()?'<form class="panel web-request" id="webRequestForm"><h2>Submit Request</h2><div class="web-request-fields"><label>Request Type<select id="webKind">'+types.map((t,i)=>'<option value="'+i+'" '+(desktopRequest.type===i?'selected':'')+'>'+t+'</option>').join('')+'</select></label><label>Selected Start<input type="date" readonly id="webStart"></label><label>Selected End<input type="date" readonly id="webEnd"></label></div><p class="hint" id="webHelp"></p><div class="between"><h2>Choose Dates</h2><div class="web-month-nav"><button type="button" id="webPrev" aria-label="Previous month">‹</button><strong id="webMonth"></strong><button type="button" id="webNext" aria-label="Next month">›</button><button type="button" id="webClear">Clear range</button></div></div><div id="webCalendar" class="web-request-calendar"></div><p class="warn" role="alert"></p><div class="web-save"><button class="primary" type="submit">Save request</button></div></form>':'<div class="panel"><button class="primary wide" id="request">'+icon('plus')+'New call request</button><p class="hint">Tap a marked date to remove a future request. For ongoing or past requests, contact an administrator.</p></div>')+'<p role="status" class="status">'+notice+'</p>'+renderPersonalRequests(S(),pid)
 }
 function bindDesktopRequest(){
  const form=$('#webRequestForm'), r=desktopRequest, future=add(localDay(),1), kind=$('#webKind');
@@ -491,7 +498,7 @@ function requestForm(){
  $('#dismiss').onclick=()=>modal.close();
  modal.querySelector('form').onsubmit=async e=>{
   e.preventDefault();
-  await saveRequest(a.value,b.value,+kind.value,m=>modal.querySelector('[role=alert]').textContent=m,modal.querySelector('.primary'),()=>{mobileRq.lastPid=pid;mobileRq.month=a.value.slice(0,7);mobileRq.day=a.value;modal.close();render()},modal);
+  await saveRequest(a.value,b.value,+kind.value,m=>modal.querySelector('[role=alert]').textContent=m,modal.querySelector('.primary'),()=>{mobileRq.lastPid=pid;mobileRq.month=a.value.slice(0,7);mobileRq.day=a.value;modal.close();render();revealMobileRequest()},modal);
  };modal.showModal()
 }
 async function calendarDialog(){
