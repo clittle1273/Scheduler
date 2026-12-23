@@ -47,7 +47,7 @@ const tabs=['Home','Schedule','Call','Requests','Fairness','Locum'];let pid='';
 let canManage=false,email='',locked=false,signing=false
 const postLogin=(path,body)=>prhFetch(path,{method:'POST',headers:{'Content-Type':'application/json','X-PRH-Request':'submit'},body:JSON.stringify(body),signal:AbortSignal.timeout(20000)})
 function login(step=false,msg='',remember=false){
- locked=true;canManage=false;rq.lastPid='';rev++;pid='';ready=false;notice='';historyRows=[];weeks=[];months=[];dates=[];people=[];calls={};tab='Home';checked='';filter='schedule';desktopRequest=null;view.classList.remove('desktop-wide');doctor.textContent=''
+ locked=true;canManage=false;rq.lastPid='';mobileRq.lastPid='';rev++;pid='';ready=false;notice='';historyRows=[];weeks=[];months=[];dates=[];people=[];calls={};tab='Home';checked='';filter='schedule';desktopRequest=null;view.classList.remove('desktop-wide');doctor.textContent=''
  modal.close();modal.innerHTML='';$('footer').hidden=true
  view.innerHTML='<section class="signin"><div class="hero"><div class="eyebrow">PRH Internal Medicine</div><h2>'+(step?'Check your email':'Physician sign-in')+'</h2><p>'+(step?'Enter the numeric code from your latest PRH email.':'Use the email registered for your PRH schedule.')+'</p></div><form id="access" class="panel">'+(step?'<p id="dest"></p><label>Email code<input name="code" type="text" inputmode="numeric" required pattern="[0-9]{6,10}" maxlength="10" autocomplete="one-time-code"></label>':'<label>Email address<input required name="email" type="email" autocomplete="email" autocapitalize="none" spellcheck="false"></label>')+'<label style="display:flex;align-items:center;gap:10px;margin:16px 0 4px;font-weight:600"><input name="remember" type="checkbox" style="width:20px;height:20px;margin:0;flex:none;accent-color:#007366">Remember me for 30 days</label><p class="hint" style="margin:4px 0">Personal devices only. This includes admin access if you have it.</p><p id="problem" role="status" class="warn"></p><button class="primary wide" type="submit">'+(step?'Verify and sign in':'Email me a code')+'</button></form>'+(step?'<button class="link wide" id="back">Change email or request a new code</button>':'')+'</section>'
  const form=$('#access'),problem=$('#problem'),button=form.querySelector('button')
@@ -267,6 +267,7 @@ function S(){
  return {requests:historyRows.map(r=>({startDate:r.a,endDate:r.b,type:allRequestTypes()[r.type],personId:pid,status:r.status.toLowerCase()})),publishedWeeks:weeks.map(w=>({weekStart:w.start,services:w.service,weekendOwner:w.weekend})),publishedNightManual:dates.map(d=>({date:d,owner:calls[d]}))}
 }
   const rq = {scope:'Upcoming', person:'', type:'', flag:'', calendar:false, month:'', day:''};
+  const mobileRq={lastPid:'',month:'',day:''};
   const rqTypes = {
     vacation:['Vacation','#a52947','#ffedf1','Away'],
     no_call:['No call','#6736a5','#f1eaff','No call'],
@@ -321,7 +322,38 @@ function S(){
       }
     }
   }
+  function renderMobileRequests(state,pid){
+    const today=localDay();
+    if(mobileRq.lastPid!==pid)Object.assign(mobileRq,{lastPid:pid,month:today.slice(0,7),day:''});
+    const rows=(state.requests||[]).filter(r=>r.startDate&&r.personId===pid).map(r=>({...r,a:r.startDate,b:r.endDate||r.startDate}));
+    rqConflicts(state,rows);
+    const first=mobileRq.month+'-01',next=rqShift(first,32).slice(0,7),prev=rqShift(first,-1).slice(0,7);
+    const offset=(day(first)+6)%7,count=+rqShift(next+'-01',-1).slice(-2);
+    const meta=t=>Object.hasOwn(rqTypes,t)?rqTypes[t]:[t,'#344459','#eef2f5',t];
+    const status=r=>r.status==='denied'?'Rejected':r.status==='pending'?'Pending':'Approved';
+    const onDay=d=>rows.filter(r=>r.a<=d&&r.b>=d);
+    const nav=(m,label,aria)=>'<button type="button" data-mobile-month="'+m+'" aria-label="'+aria+'">'+label+'</button>';
+    let html='<section id="rq" class="card mobile-request-calendar"><div class="rq-bar"><h2>My requests</h2></div><div class="rq-bar mobile-rq-month">'+nav(prev,'‹','Previous month')+'<strong>'+rqDate(first,true)+'</strong>'+nav(next,'›','Next month')+'</div><div class="rq-grid">'+['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d=>'<b>'+d+'</b>').join('')+'<div></div>'.repeat(offset);
+    for(let i=0;i<count;i++){
+      const d=rqShift(first,i),items=onDay(d);
+      const labels=items.map(r=>meta(r.type)[0]+' '+status(r)).join(', ');
+      html+='<button type="button" data-mobile-day="'+d+'" aria-label="'+safe(fmt(d,{weekday:'long',month:'long',day:'numeric',year:'numeric'})+(labels?', '+labels:''))+'" aria-pressed="'+(mobileRq.day===d)+'" '+(d===today?'aria-current="date"':'')+'><strong>'+(i+1)+'</strong>'+items.map(r=>{
+        const [label,ink,bg,short]=meta(r.type),denied=r.status==='denied';
+        return '<span class="rq-tag '+(denied?'mobile-rq-denied':'')+'" style="color:'+ink+';background:'+bg+'">'+safe(short)+(denied?' ×':r.status==='pending'?' …':'')+'</span>'
+      }).join('')+'</button>';
+    }
+    html+='</div>';
+    if(mobileRq.day){
+      const items=onDay(mobileRq.day);
+      html+='<div class="mobile-rq-detail" aria-live="polite"><h3>'+safe(fmt(mobileRq.day,{weekday:'long',month:'long',day:'numeric'}))+'</h3>'+ (items.length?items.map(r=>{
+        const [label,ink,bg]=meta(r.type);
+        return '<div class="mobile-rq-item"><div class="between"><span class="rq-tag" style="color:'+ink+';background:'+bg+'">'+safe(label)+'</span><strong class="'+(r.status==='denied'?'warn':'')+'">'+status(r)+'</strong></div><small>'+safe(rqDate(r.a)+(r.a===r.b?'':' – '+rqDate(r.b)))+'</small>'+(r.clashes.length?'<small class="rq-alert">Published conflict · '+safe(r.clashes.join(' • '))+'</small>':'')+'</div>'
+      }).join(''):'<p class="hint">No requests on this date.</p>')+'</div>';
+    }else html+='<p class="hint">Tap a date for request details.</p>';
+    return html+'</section>';
+  }
   function renderPersonalRequests(state,pid){
+    if(!showWebTools())return renderMobileRequests(state,pid);
     const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Vancouver'}).format(new Date());
     const archive=periods.find(a=>a.start<=(weeks[wi]?.start||today)&&a.end>=(weeks[wi]?.start||today))||periods.at(-1);
     const start=archive?.start,end=archive?.end;
@@ -380,6 +412,8 @@ function S(){
       el('#rq').outerHTML=renderPersonalRequests(S(),pid);
       bindPersonalRequests(pid);
     };
+    els('#rq [data-mobile-month]').forEach(x=>x.onclick=()=>{mobileRq.month=x.dataset.mobileMonth;mobileRq.day='';refresh()});
+    els('#rq [data-mobile-day]').forEach(x=>x.onclick=()=>{mobileRq.day=mobileRq.day===x.dataset.mobileDay?'':x.dataset.mobileDay;refresh()});
     els('#rq [data-filter]').forEach(x=>x.onchange=()=>{rq[x.dataset.filter]=x.value;rq.day=rq.month='';refresh()});
     els('#rq [data-rq]').forEach(x=>x.onclick=()=>{
       const k=x.dataset.rq,v=x.dataset.value;
@@ -473,7 +507,7 @@ function requestForm(){
  $('#dismiss').onclick=()=>modal.close();
  modal.querySelector('form').onsubmit=async e=>{
   e.preventDefault();
-  await saveRequest(a.value,b.value,+kind.value,m=>modal.querySelector('[role=alert]').textContent=m,modal.querySelector('.primary'),()=>{modal.close();render()},modal);
+  await saveRequest(a.value,b.value,+kind.value,m=>modal.querySelector('[role=alert]').textContent=m,modal.querySelector('.primary'),()=>{mobileRq.lastPid=pid;mobileRq.month=a.value.slice(0,7);mobileRq.day=a.value;modal.close();render()},modal);
  };modal.showModal()
 }
 async function calendarDialog(){
