@@ -211,3 +211,5 @@ button[aria-label$=" month"]:disabled{opacity:.52;cursor:default}
  .top-inputs #physicianSelect{width:100%}
 }
 }
+
+.day-cell.outside-draft{cursor:default;pointer-events:none;background:#f5f7f9;color:#778692}
