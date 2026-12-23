@@ -148,7 +148,29 @@ nav:has([data-tab=Access]) button{white-space:normal;justify-content:flex-start;
 #rq .rq-row:not(.rq-head){gap:5px}
 #rq .rq-row .rq-tag{font-size:11px}
 }
-#rq{background:white;border:1px solid var(--line);border-radius:14px}#rq button{display:block}#rq .rq-grid button{display:flex}#rq .rq-status{grid-column:1/3}</style></head>
+#rq{background:white;border:1px solid var(--line);border-radius:14px}#rq button{display:block}#rq .rq-grid button{display:flex}#rq .rq-status{grid-column:1/3}</style><style>
+main.desktop-wide{max-width:1260px}
+.web-request{padding:22px;margin-bottom:16px}
+.web-request-fields{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:16px}
+.web-request-fields label{margin-bottom:4px}
+.web-month-nav{display:flex;align-items:center;gap:8px}
+.web-month-nav strong{min-width:145px;text-align:center}
+.web-request-calendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.web-request-calendar>strong{text-align:center;color:var(--muted);padding:6px;font-size:13px}
+.web-request-calendar>button{height:67px;align-items:flex-start;justify-content:flex-start;padding:10px;font-size:15px}
+.web-request-calendar .web-weekend{background:#f0f4f6}
+.web-request-calendar button[aria-pressed=true]{background:#d8f4ef;color:#006457;border-color:#007366;box-shadow:inset 0 0 0 1px #007366}
+.web-request-calendar button:not(:disabled):hover{border-color:#007366}
+.web-save{display:flex;justify-content:flex-end;margin-top:16px}
+.web-save .primary{min-width:170px}
+.fair-table-wrap{overflow-x:auto;padding:0}
+.fair-table{border-collapse:collapse;width:100%;min-width:940px;font-variant-numeric:tabular-nums}
+.fair-table td,.fair-table th{text-align:center;padding:13px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+.fair-table th:first-child{text-align:left;padding-left:18px}
+.fair-table thead th{background:#eaf1f5;font-size:13px;color:#233e53}
+.fair-table thead .svc-ICU{background:#fce6e6}.fair-table thead .svc-GIM{background:#e4edf9}.fair-table thead .svc-CAR1,.fair-table thead .svc-CAR2{background:#ffe8ee}.fair-table thead .svc-Nephro,.fair-table thead .svc-Resp{background:#e0f3ed}
+.fair-table tbody tr:last-child>*{border-bottom:0}
+</style></head>
 <body><header><div class="brand"><img src="icon.png" alt=""><div>PRH Schedule<small>Internal Medicine</small></div></div><strong class="tag mine" id="doctor"></strong></header>
 <main id="view"><p>Checking sign-in…</p></main><footer hidden><nav aria-label="Main"></nav></footer><dialog id="modal"></dialog>
-<script src="portal.js?v=mobile2"></script></body></html>
+<script src="portal.js?v=desktop3"></script></body></html>

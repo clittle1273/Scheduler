@@ -47,7 +47,7 @@ const tabs=['Home','Schedule','Call','Requests','Fairness','Locum'];let pid='';
 let canManage=false,email='',locked=false,signing=false
 const postLogin=(path,body)=>prhFetch(path,{method:'POST',headers:{'Content-Type':'application/json','X-PRH-Request':'submit'},body:JSON.stringify(body),signal:AbortSignal.timeout(20000)})
 function login(step=false,msg='',remember=false){
- locked=true;canManage=false;rq.lastPid='';rev++;pid='';ready=false;notice='';historyRows=[];weeks=[];months=[];dates=[];people=[];calls={};tab='Home';checked='';filter='schedule';doctor.textContent=''
+ locked=true;canManage=false;rq.lastPid='';rev++;pid='';ready=false;notice='';historyRows=[];weeks=[];months=[];dates=[];people=[];calls={};tab='Home';checked='';filter='schedule';desktopRequest=null;view.classList.remove('desktop-wide');doctor.textContent=''
  modal.close();modal.innerHTML='';$('footer').hidden=true
  view.innerHTML='<section class="signin"><div class="hero"><div class="eyebrow">PRH Internal Medicine</div><h2>'+(step?'Check your email':'Physician sign-in')+'</h2><p>'+(step?'Enter the numeric code from your latest PRH email.':'Use the email registered for your PRH schedule.')+'</p></div><form id="access" class="panel">'+(step?'<p id="dest"></p><label>Email code<input name="code" type="text" inputmode="numeric" required pattern="[0-9]{6,10}" maxlength="10" autocomplete="one-time-code"></label>':'<label>Email address<input required name="email" type="email" autocomplete="email" autocapitalize="none" spellcheck="false"></label>')+'<label style="display:flex;align-items:center;gap:10px;margin:16px 0 4px;font-weight:600"><input name="remember" type="checkbox" style="width:20px;height:20px;margin:0;flex:none;accent-color:#007366">Remember me for 30 days</label><p class="hint" style="margin:4px 0">Personal devices only. This includes admin access if you have it.</p><p id="problem" role="status" class="warn"></p><button class="primary wide" type="submit">'+(step?'Verify and sign in':'Email me a code')+'</button></form>'+(step?'<button class="link wide" id="back">Change email or request a new code</button>':'')+'</section>'
  const form=$('#access'),problem=$('#problem'),button=form.querySelector('button')
@@ -110,7 +110,7 @@ async function loadPublished(){
  }
  if(openAccess&&canManage&&showWebTools())tab='Access';
  if(openAccess){openAccess=false;history.replaceState(null,'',location.pathname)}
- if(tab==='Access'&&(!canManage||!showWebTools()))tab='Home';
+ if((tab==='Access'&&(!canManage||!showWebTools()))||(tab==='Fairness'&&!showWebTools()))tab='Home';
  checked=new Date().toLocaleString('en-CA',{timeZone:'America/Vancouver',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
  ready=true;failed=false;
  }catch{if(before===rev)failed=true}finally{if(before===rev&&!locked)render()}
@@ -120,8 +120,8 @@ const localDay=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Vancouver'
 let today=localDay();
 const currentWeek=()=>Math.max(0,weeks.findLastIndex(w=>w.start<=today));
 const currentMonth=()=>Math.max(0,months.findLastIndex(m=>m<=today.slice(0,7)));
-function navigation(){ $('nav').innerHTML=(showWebTools()?(canManage?[...tabs,'Access']:tabs):tabs.filter(t=>t!=='Locum')).map(t=>'<button data-tab="'+t+'">'+icon(t)+(t==='Access'?'Physician Access':t==='Requests'?'Call Requests':t==='Home'?'My schedule':t==='Schedule'?'Dept':t)+'</button>').join('');}
-$('nav').onclick=e=>{const b=e.target.closest('button');if(b){if(b.dataset.tab==='Locum'){location.assign('./locum.html?v=locum1');return}tab=b.dataset.tab;render();if(tab==='Home'&&$('#personal'))positionCalendar($('#personal'));window.scrollTo(0,0)}};
+function navigation(){ $('nav').innerHTML=(showWebTools()?(canManage?[...tabs,'Access']:tabs):tabs.filter(t=>!['Locum','Fairness'].includes(t))).map(t=>'<button data-tab="'+t+'">'+icon(t)+(t==='Access'?'Physician Access':t==='Requests'?'Call Requests':t==='Home'?'My schedule':t==='Schedule'?'Dept':t)+'</button>').join('');}
+$('nav').onclick=e=>{const b=e.target.closest('button');if(b){if(saving)return;if(b.dataset.tab==='Locum'){location.assign('./locum.html?v=locum1');return}tab=b.dataset.tab;render();if(tab==='Home'&&$('#personal'))positionCalendar($('#personal'));window.scrollTo(0,0)}};
 const names={OP1:'Outpatients 1',OP2:'Outpatients 2',OP3:'Outpatients 3',CAR1:'Cardiology 1',CAR2:'Cardiology 2',Resp:'Respirology',Nephro:'Nephrology'};
 function events(p){
  const out=[];
@@ -245,9 +245,12 @@ function fairness(){
  const active=periods.find(a=>a.start<=anchor&&a.end>=anchor)||periods.find(a=>a.start>=anchor)||periods.at(-1)||{start:dates[0],end:dates.at(-1)};
  const range=filter==='year'?{start:yr+'-01-01',end:yr+'-12-31'}:active;
  const within=d=>d>=range.start&&d<=range.end;
- return title('Fairness')+'<div class="fair-choice" role="group" aria-label="Fairness period"><button data-period="schedule" aria-pressed="'+(filter==='schedule')+'">This schedule</button><button data-period="year" aria-pressed="'+(filter==='year')+'">This year</button></div><p id="periodDates">'+range.start+' – '+range.end+'</p><div class="panel"><div class="metrics">'+['ID','Nights','Fridays','Wknds'].map(t=>'<small>'+t+'</small>').join('')+'</div>'+people.map(p=>{
+ const services=['ICU','GIM','CAR1','CAR2','OP1','OP2','OP3','Resp','Nephro'];
+ const serviceRows=weeks.filter(w=>within(w.start));
+ return title('Fairness')+'<div class="fair-choice" role="group" aria-label="Fairness period"><button data-period="schedule" aria-pressed="'+(filter==='schedule')+'">This schedule</button><button data-period="year" aria-pressed="'+(filter==='year')+'">This year</button></div><p id="periodDates">'+range.start+' – '+range.end+'</p><div class="panel fair-table-wrap"><table class="fair-table"><thead><tr><th scope="col">Physician</th>'+services.map(k=>'<th scope="col" class="svc-'+k+'">'+k+'</th>').join('')+'<th scope="col">Weekday call</th><th scope="col" title="Included in weekday call">Fridays</th><th scope="col">Weekend call</th></tr></thead><tbody>'+people.map(p=>{
  const rows=events(p).filter(e=>within(e.a)),count=t=>rows.filter(e=>e.type===t).length;
- return '<div class="metrics '+(p===pid?'mine':'')+'"><b>'+p+'</b><span>'+count('moon')+'</span><span>'+rows.filter(e=>e.type==='moon'&&day(e.a)===5).length+'</span><span>'+count('sun')+'</span></div>'}).join('')+'</div><p class="hint">Nights include Fridays. Weekends count once, on Saturday. Each assignment counts on its start date. Direct assignments only. Locum credit and drafts are excluded.</p>'
+ return '<tr class="'+(p===pid?'mine':'')+'"><th scope="row">'+safe(p)+'</th>'+services.map(k=>'<td>'+serviceRows.filter(w=>w.service[k]===p).length+'</td>').join('')+'<td>'+count('moon')+'</td><td>'+rows.filter(e=>e.type==='moon'&&day(e.a)===5).length+'</td><td>'+count('sun')+'</td></tr>'
+ }).join('')+'</tbody></table></div><p class="hint">Published assignments only. Weekday calls include Fridays. Weekends count once, on Saturday. Each service week counts on its start date. Direct assignments only; locum credit and drafts are excluded.</p>'
 }
 function download(){
  const compact=d=>d.replaceAll('-',''),stamp=new Date().toISOString().replace(/[-:]/g,'').split('.')[0]+'Z';
@@ -387,8 +390,65 @@ function S(){
     });
   }
 
+// Web requests retain the original inline month and date-range workflow.
+let desktopRequest=null;
+const requestHelp=['Time away from all assignments.','Night call only. ICU and GIM service eligibility stays unchanged.','Blocks ICU service for the affected week.','Blocks GIM service for the affected week.','Select a date range containing a weekend.','Request a Nephrology service week. Only the admin can assign it.','Request a Respirology service week. Only the admin can assign it.'];
 function requests(){
- return '<div class="panel"><button class="primary wide" id="request">'+icon('plus')+'New call request</button><p class="hint">Future dates only. Requests are approved when submitted. Contact an administrator for changes.</p></div><p role="status" class="status">'+notice+'</p>'+renderPersonalRequests(S(),pid)
+ const future=add(localDay(),1);
+ desktopRequest??={type:0,a:'',b:'',month:future.slice(0,7)};
+ return (showWebTools()?'<form class="panel web-request" id="webRequestForm"><h2>Submit Request</h2><div class="web-request-fields"><label>Request Type<select id="webKind">'+types.map((t,i)=>'<option value="'+i+'" '+(desktopRequest.type===i?'selected':'')+'>'+t+'</option>').join('')+'</select></label><label>Selected Start<input type="date" readonly id="webStart"></label><label>Selected End<input type="date" readonly id="webEnd"></label></div><p class="hint" id="webHelp"></p><div class="between"><h2>Choose Dates</h2><div class="web-month-nav"><button type="button" id="webPrev" aria-label="Previous month">‹</button><strong id="webMonth"></strong><button type="button" id="webNext" aria-label="Next month">›</button><button type="button" id="webClear">Clear range</button></div></div><div id="webCalendar" class="web-request-calendar"></div><p class="warn" role="alert"></p><div class="web-save"><button class="primary" type="submit">Save request</button></div></form>':'<div class="panel"><button class="primary wide" id="request">'+icon('plus')+'New call request</button><p class="hint">Future dates only. Requests are approved when submitted. Contact an administrator for changes.</p></div>')+'<p role="status" class="status">'+notice+'</p>'+renderPersonalRequests(S(),pid)
+}
+function bindDesktopRequest(){
+ const form=$('#webRequestForm'), r=desktopRequest, future=add(localDay(),1), kind=$('#webKind');
+ form.onclick=e=>e.stopPropagation();
+ const weekly=()=>r.type>=5;
+ function paint(){
+  const first=r.month+'-01',next=add(first,32).slice(0,7)+'-01',last=add(next,-1),offset=(day(first)+6)%7;
+  $('#webStart').value=r.a;$('#webEnd').value=r.b||r.a;
+  $('#webMonth').textContent=month(first);$('#webPrev').disabled=r.month<=future.slice(0,7)||saving;$('#webNext').disabled=saving;
+  $('#webHelp').textContent=requestHelp[r.type]+' '+(weekly()?'Choose a date to select its Monday to Friday week.':'Select a start date, then an end date. Single days are also allowed.')+' Future dates only.';
+  $('#webCalendar').innerHTML=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(x=>'<strong>'+x+'</strong>').join('')+'<i></i>'.repeat(offset)+Array.from({length:+last.slice(-2)},(_,i)=>{
+   const d=add(first,i),monday=add(d,-((day(d)+6)%7)),selected=r.a&&d>=r.a&&d<=(r.b||r.a);
+   return '<button type="button" data-web-date="'+d+'" aria-label="'+fmt(d,{weekday:'long',month:'long',day:'numeric',year:'numeric'})+'" aria-pressed="'+!!selected+'" '+((d<future||weekly()&&monday<future||saving)?'disabled':'')+' class="'+(day(d)%6===0?'web-weekend':'')+'">'+(i+1)+'</button>'
+  }).join('');
+  form.querySelector('.primary').disabled=!r.a||saving;
+ }
+ kind.onchange=()=>{r.type=+kind.value;r.a=r.b='';paint()};
+ $('#webPrev').onclick=()=>{r.month=add(r.month+'-01',-1).slice(0,7);paint()};
+ $('#webNext').onclick=()=>{r.month=add(r.month+'-01',32).slice(0,7);paint()};
+ $('#webClear').onclick=()=>{r.a=r.b='';paint()};
+ $('#webCalendar').onclick=e=>{
+  const d=e.target.closest('[data-web-date]')?.dataset.webDate;if(!d||saving)return;
+  if(weekly()){r.a=add(d,-((day(d)+6)%7));r.b=add(r.a,4)}
+  else if(!r.a||r.b){r.a=d;r.b=''}else{[r.a,r.b]=[r.a,d].sort()}
+  form.querySelector('[role=alert]').textContent='';paint()
+ };
+ form.onsubmit=async e=>{
+  e.preventDefault();
+  const fail=m=>form.querySelector('[role=alert]').textContent=m,btn=form.querySelector('.primary');
+  await saveRequest(r.a,r.b||r.a,r.type,fail,btn,()=>{desktopRequest=null;render()},form);
+  if(form.isConnected)paint();
+ };
+ paint()
+}
+async function saveRequest(a,b,type,fail,btn,success,container){
+ if(!a||a<=localDay()||b<a)return fail('Choose future dates in order.');
+ if(type>=5&&(day(a)!==1||b!==add(a,4)))return fail('Select a full future service week.');
+ if(type===4&&day(a)!==0&&add(a,6-day(a))>b)return fail('Include a Saturday or Sunday.');
+ if(records().some(r=>r.status!=='Denied'&&r.type===type&&r.a<=b&&r.b>=a))return fail('This overlaps an existing request of the same type.');
+ if(saving)return;notice='';saving=true;rev++;
+ const controls=[...container.querySelectorAll('button,input,select')].filter(x=>!x.disabled);
+ controls.forEach(x=>x.disabled=true);const label=btn.textContent;btn.textContent='Submitting…';
+ modal.oncancel=e=>e.preventDefault();
+ try{
+  const response=await prhFetch('/requests',{method:'POST',headers:{'Content-Type':'application/json','X-PRH-Request':'submit','X-PRH-Profile':pid},body:JSON.stringify({a,b,type}),signal:AbortSignal.timeout(30000)});
+  if(response.status===401)return login(false,'Sign in again to submit your request.');
+  if(response.status===409)return fail(await response.text()==='duplicate'?'An overlapping request already exists. Refresh requests.':'Someone else saved changes. Refresh and try again.');
+  if(response.status===400)return fail('Check the request dates and type.');
+  if(!response.ok)throw Error();
+  historyRows=await response.json();notice='Saved and approved for '+pid+'.';saving=false;success()
+ }catch{fail('Save not confirmed. Refresh your requests before trying again.')}
+ finally{saving=false;controls.forEach(x=>x.disabled=false);btn.textContent=label;modal.oncancel=null}
 }
 function requestForm(){
  const tomorrow=add(localDay(),1);
@@ -412,24 +472,8 @@ function requestForm(){
  a.onchange=()=>{if(weekly())alignWeek();else{b.min=a.value;if(b.value<a.value)b.value=a.value}};
  $('#dismiss').onclick=()=>modal.close();
  modal.querySelector('form').onsubmit=async e=>{
- e.preventDefault();const list=records(),type=+kind.value;
- const fail=m=>modal.querySelector('[role=alert]').textContent=m;
- if(a.value<=localDay()||b.value<a.value)return fail('Choose future dates in order.');
- if(weekly()&&(day(a.value)!==1||b.value!==add(a.value,4)))return fail("Select a full future service week.");
- if(type===4&&day(a.value)!==0&&add(a.value,6-day(a.value))>b.value)return fail('Include a Saturday or Sunday.');
- if(list.some(r=>r.status!=='Denied'&&r.type===type&&r.a<=b.value&&r.b>=a.value))return fail('This overlaps an existing request of the same type.');
-
- if(saving)return;notice='';
- const btn=modal.querySelector('.primary'),dismiss=$('#dismiss');
- saving=true;rev++;btn.disabled=true;btn.textContent='Submitting…';dismiss.disabled=true;modal.oncancel=e=>e.preventDefault();
- try{
- const response=await prhFetch('/requests',{method:'POST',headers:{'Content-Type':'application/json','X-PRH-Request':'submit','X-PRH-Profile':pid},body:JSON.stringify({a:a.value,b:b.value,type}),signal:AbortSignal.timeout(30000)});
- if(response.status===401)return login(false,'Sign in again to submit your request.');if(response.status===409)return fail(await response.text()==='duplicate'?'An overlapping request already exists. Close and refresh.':'Someone else saved changes. Refresh and try again.');
- if(response.status===400)return fail('Check the request dates and type.');
- if(!response.ok)throw Error();
- historyRows=await response.json();notice='Saved and approved for '+pid+'.';modal.close();render()
- }catch{fail('Save not confirmed. Close and refresh your requests before trying again.')}
- finally{saving=false;btn.disabled=false;btn.textContent='Submit request';dismiss.disabled=false;modal.oncancel=null}
+  e.preventDefault();
+  await saveRequest(a.value,b.value,+kind.value,m=>modal.querySelector('[role=alert]').textContent=m,modal.querySelector('.primary'),()=>{modal.close();render()},modal);
  };modal.showModal()
 }
 async function calendarDialog(){
@@ -464,7 +508,8 @@ async function calendarDialog(){
  }catch{feed.textContent='Could not load your subscription link. Close and try again.'}
 }
 function render(){if(locked)return;
- if(tab==='Access'&&(!canManage||!showWebTools()))tab='Home';
+ if((tab==='Access'&&(!canManage||!showWebTools()))||(tab==='Fairness'&&!showWebTools()))tab='Home';
+ view.classList.toggle('desktop-wide',showWebTools()&&['Requests','Fairness'].includes(tab));
  const previous=$('#personal')?.scrollTop;
  navigation();
  document.querySelectorAll('nav button').forEach(b=>b.dataset.tab===tab?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
@@ -480,6 +525,7 @@ function render(){if(locked)return;
  (!ready?(failed?'':'<p role="status">Checking published schedule…</p>'):tab==='Requests'?requests():!dates.length?empty+(tab==='Home'?'<button class="wide" id="export">Calendar</button>':''):tab==='Schedule'&&!weeks.length?'<p>No published weeks.</p>':({Home:home,Schedule:schedule,Call:calendar,Fairness:fairness})[tab]())+
  (checked?'<p class="hint">Checked '+checked+' PT</p>':'')+'<button class="link" id="refresh">Refresh schedule</button>'+(canManage&&showWebTools()?'<a class="wide" href="./admin.html?v=2">Admin dashboard</a>':'')+'<button class="link wide" id="logout">Sign out</button>';
  if($('#rq'))bindPersonalRequests(pid);
+ if($('#webRequestForm'))bindDesktopRequest();
  const scroller=$('#personal')
  if(scroller){
   if(previous!=null)scroller.scrollTop=previous
@@ -501,15 +547,16 @@ view.onclick=e=>{
 };
 function layoutChanged(){
 
- if(!locked)render()
+ if(!locked&&!saving)render()
 }
+if(installedApp.addEventListener)installedApp.addEventListener('change',layoutChanged);
 if(desktopLayout.addEventListener)desktopLayout.addEventListener('change',layoutChanged)
 else desktopLayout.addListener(layoutChanged)
 render();sync();
 
 function updateDay(){
  const next=localDay();
- if(locked||today===next)return;
+ if(locked||saving||today===next)return;
  today=next;wi=currentWeek();mi=currentMonth();render();
 }
 document.addEventListener('visibilitychange',()=>{updateDay();if(!document.hidden&&!modal.open)sync()});
