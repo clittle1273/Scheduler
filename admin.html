@@ -1,6 +1,6 @@
 <!doctype html>
 <html>
-<head><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-YlmZ10pFEd7vYh6N9MThSQ9FEgClAd+qg5jHbovuB2E=' 'sha256-R/XUanCGGO0IcIl20rzVVE5oQOiobyphkjooX84bRZU=' 'sha256-e9pEjeIgBUa760l9lnDmE9krWR9r2NpU7ygWMsjimqc=' 'sha256-wYeRhC6OtcNAiwgqxNfXn1tTARlSTb25mMUrvF5bwTE='; connect-src https://sptnpbtwlowhurtqhnqv.supabase.co; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'"><script src="./client.js?v=20261223c"></script><script src="./access.js?v=1"></script>
+<head><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-YlmZ10pFEd7vYh6N9MThSQ9FEgClAd+qg5jHbovuB2E=' 'sha256-R/XUanCGGO0IcIl20rzVVE5oQOiobyphkjooX84bRZU=' 'sha256-e9pEjeIgBUa760l9lnDmE9krWR9r2NpU7ygWMsjimqc=' 'sha256-5fO3EUCsMnViSuvOKJTwdtnGeLrg5nKg3JxG84kPgjM='; connect-src https://sptnpbtwlowhurtqhnqv.supabase.co; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'"><script src="./client.js?v=20261223c"></script><script src="./access.js?v=1"></script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Admin Dashboard</title>
@@ -3350,7 +3350,7 @@ function renderOverrides(state){
 
   const adminLocumFilters={person:'',type:''};
   function renderLocumCoverage(state){
-    const locums=state.locums||[];
+    const allLocums=state.locums||[];
     // Match the generator's complete Monday–Sunday scheduling weeks.
     const start=el('#adminStart')?.value??state.settings?.scheduleStart;
     const end=el('#adminEnd')?.value??state.settings?.scheduleEnd;
@@ -3364,11 +3364,13 @@ function renderOverrides(state){
     const palette={coverage:['#006453','#dbf7ec'],call:['#6736a5','#f1eaff'],weekend:['#995000','#fff1d8']};
     const typeLabels={coverage:'Service coverage',call:'Weekday call',weekend:'Weekend call'};
     const tag=type=>'<span class="rq-tag" style="color:'+palette[type][0]+';background:'+palette[type][1]+'">'+typeLabels[type]+'</span>';
-    const rows=locums.flatMap(l=>[
-      ...(l.weeklyCoverage||[]).map(w=>({l,date:w.weekStart,type:'coverage',services:w.services||[]})),
+    const rows=allLocums.flatMap(l=>[
+      ...(l.weeklyCoverage||[]).filter(w=>w.services?.length).map(w=>({l,date:w.weekStart,type:'coverage',services:w.services||[]})),
       ...(l.callDates||[]).map(date=>({l,date,type:'call',services:[]})),
       ...(l.weekendDates||[]).map(date=>({l,date,type:'weekend',services:[]}))
     ]).filter(inRange).sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))||String(a.l.name||'').localeCompare(String(b.l.name||''))||a.type.localeCompare(b.type));
+    const activeIds=new Set(rows.map(r=>r.l.id));
+    const locums=allLocums.filter(l=>activeIds.has(l.id));
     if(!locums.some(l=>l.id===adminLocumFilters.person))adminLocumFilters.person='';
     const filtered=rows.filter(r=>(!adminLocumFilters.person||r.l.id===adminLocumFilters.person)&&(!adminLocumFilters.type||r.type===adminLocumFilters.type));
     const opts=(values,key)=>values.map(([v,label])=>'<option value="'+safe(v)+'"'+(adminLocumFilters[key]===v?' selected':'')+'>'+safe(label)+'</option>').join('');
@@ -3382,7 +3384,7 @@ function renderOverrides(state){
       <div class="rq-bar"><h2>Locum availability</h2><a class="btn primary locum-edit" href="./locum.html?v=locum2">Edit locum availability</a></div>
       <p class="small locum-note">${validRange?'Schedule period: '+safe(from)+' – '+safe(to)+'. Change Start and End above to view a different period.':'Choose valid Start and End dates above.'}</p>
       <div class="locum-table-wrap"><table class="locum-roster"><thead><tr><th scope="col">Locum</th><th scope="col">Coverage type</th><th scope="col">Service weeks</th><th scope="col">Weekday calls</th><th scope="col">Weekends</th></tr></thead><tbody>
-      ${locums.map(l=>`<tr><td><strong>${safe(l.name)}</strong>${l.initials?'<span class="locum-initials">'+safe(l.initials)+'</span>':''}</td><td>${safe(covering(l))}</td><td>${counts(l,'coverage')}</td><td>${counts(l,'call')}</td><td>${counts(l,'weekend')}</td></tr>`).join('')||'<tr><td colspan="5">No locums on the roster.</td></tr>'}
+      ${locums.map(l=>`<tr><td><strong>${safe(l.name)}</strong>${l.initials?'<span class="locum-initials">'+safe(l.initials)+'</span>':''}</td><td>${safe(covering(l))}</td><td>${counts(l,'coverage')}</td><td>${counts(l,'call')}</td><td>${counts(l,'weekend')}</td></tr>`).join('')||'<tr><td colspan="5">No locums available for this schedule period.</td></tr>'}
       </tbody></table></div>
       <div class="rq-bar locum-availability-bar"><h3>Availability by date</h3><div class="rq-filters"><select id="locumAdminPerson" aria-label="Filter by locum">${opts([['','All locums'],...locums.map(l=>[l.id,l.name])],'person')}</select><select id="locumAdminType" aria-label="Filter availability type">${opts([['','All availability'],...Object.entries(typeLabels)],'type')}</select></div></div>
       <div class="small locum-note">${filtered.length} availability entries · Not confirmed assignments</div>`;
