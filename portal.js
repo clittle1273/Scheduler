@@ -1,4 +1,6 @@
 const desktopLayout=window.matchMedia('(min-width: 960px)')
+const installedApp=window.matchMedia('(display-mode: standalone)')
+const showWebTools=()=>desktopLayout.matches&&!installedApp.matches&&navigator.standalone!==true
 async function manage(container){
  container.innerHTML=title('Physician Access')+'<div class="panel"><p class="hint">Administrators · CL and JL. Changes apply to this app only. No invitation emails are sent.</p><div id="list"></div><form id="enable"><label>Physician<select name="id" required></select></label><label>Registered email<input name="email" type="email" required autocomplete="off" autocapitalize="none"></label><button class="primary wide">Enable access</button></form><p role="status" id="message"></p></div>'
  const form=$('#enable'),list=$('#list'),message=$('#message')
@@ -104,11 +106,11 @@ async function loadPublished(){
  if(location.hash==='#admin'||location.hash==='#locum'){
    const target=location.hash.slice(1);
    history.replaceState(null,'',location.pathname);
-   if(target==='locum'||canManage&&desktopLayout.matches){location.replace('./'+target+'.html?v=locum1');return}
+   if((target==='locum'&&!installedApp.matches&&navigator.standalone!==true)||canManage&&showWebTools()){location.replace('./'+target+'.html?v=locum1');return}
  }
- if(openAccess&&canManage)tab='Access';
+ if(openAccess&&canManage&&showWebTools())tab='Access';
  if(openAccess){openAccess=false;history.replaceState(null,'',location.pathname)}
- if(tab==='Access'&&!canManage)tab='Home';
+ if(tab==='Access'&&(!canManage||!showWebTools()))tab='Home';
  checked=new Date().toLocaleString('en-CA',{timeZone:'America/Vancouver',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
  ready=true;failed=false;
  }catch{if(before===rev)failed=true}finally{if(before===rev&&!locked)render()}
@@ -118,7 +120,7 @@ const localDay=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Vancouver'
 let today=localDay();
 const currentWeek=()=>Math.max(0,weeks.findLastIndex(w=>w.start<=today));
 const currentMonth=()=>Math.max(0,months.findLastIndex(m=>m<=today.slice(0,7)));
-function navigation(){ $('nav').innerHTML=(canManage?[...tabs,'Access']:tabs).map(t=>'<button data-tab="'+t+'">'+icon(t)+(t==='Access'?'Physician Access':t==='Requests'?'Call Requests':t==='Home'?'My schedule':t==='Schedule'?'Dept':t)+'</button>').join('');}
+function navigation(){ $('nav').innerHTML=(showWebTools()?(canManage?[...tabs,'Access']:tabs):tabs.filter(t=>t!=='Locum')).map(t=>'<button data-tab="'+t+'">'+icon(t)+(t==='Access'?'Physician Access':t==='Requests'?'Call Requests':t==='Home'?'My schedule':t==='Schedule'?'Dept':t)+'</button>').join('');}
 $('nav').onclick=e=>{const b=e.target.closest('button');if(b){if(b.dataset.tab==='Locum'){location.assign('./locum.html?v=locum1');return}tab=b.dataset.tab;render();if(tab==='Home'&&$('#personal'))positionCalendar($('#personal'));window.scrollTo(0,0)}};
 const names={OP1:'Outpatients 1',OP2:'Outpatients 2',OP3:'Outpatients 3',CAR1:'Cardiology 1',CAR2:'Cardiology 2',Resp:'Respirology',Nephro:'Nephrology'};
 function events(p){
@@ -462,10 +464,11 @@ async function calendarDialog(){
  }catch{feed.textContent='Could not load your subscription link. Close and try again.'}
 }
 function render(){if(locked)return;
+ if(tab==='Access'&&(!canManage||!showWebTools()))tab='Home';
  const previous=$('#personal')?.scrollTop;
  navigation();
  document.querySelectorAll('nav button').forEach(b=>b.dataset.tab===tab?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
- if(canManage&&tab==='Access'){
+ if(canManage&&showWebTools()&&tab==='Access'){
    if(!$('#accessPanel')){
      view.innerHTML='<section id="accessPanel"></section><button class="wide link" id="reloadAccess">Refresh access</button><button class="link wide" id="logout">Sign out</button>';
      manage($('#accessPanel'));
@@ -475,7 +478,7 @@ function render(){if(locked)return;
  const empty='<div class="hero"><div class="eyebrow">Published schedule</div><h2>No schedule published yet</h2><p>Weeks and calls will appear here once the administrator publishes them.</p></div>';
  view.innerHTML=(failed?'<p class="warn" role="alert">Could not refresh.'+(ready?' Showing previously loaded data.':' Please try again.')+'</p>':'')+
  (!ready?(failed?'':'<p role="status">Checking published schedule…</p>'):tab==='Requests'?requests():!dates.length?empty+(tab==='Home'?'<button class="wide" id="export">Calendar</button>':''):tab==='Schedule'&&!weeks.length?'<p>No published weeks.</p>':({Home:home,Schedule:schedule,Call:calendar,Fairness:fairness})[tab]())+
- (checked?'<p class="hint">Checked '+checked+' PT</p>':'')+'<button class="link" id="refresh">Refresh schedule</button>'+(canManage&&desktopLayout.matches?'<a class="wide" href="./admin.html?v=2">Admin dashboard</a>':'')+'<button class="link wide" id="logout">Sign out</button>';
+ (checked?'<p class="hint">Checked '+checked+' PT</p>':'')+'<button class="link" id="refresh">Refresh schedule</button>'+(canManage&&showWebTools()?'<a class="wide" href="./admin.html?v=2">Admin dashboard</a>':'')+'<button class="link wide" id="logout">Sign out</button>';
  if($('#rq'))bindPersonalRequests(pid);
  const scroller=$('#personal')
  if(scroller){
@@ -498,7 +501,7 @@ view.onclick=e=>{
 };
 function layoutChanged(){
 
- if(canManage&&!locked)render()
+ if(!locked)render()
 }
 if(desktopLayout.addEventListener)desktopLayout.addEventListener('change',layoutChanged)
 else desktopLayout.addListener(layoutChanged)
