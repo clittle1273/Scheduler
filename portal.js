@@ -1,10 +1,9 @@
 const desktopLayout=window.matchMedia('(min-width: 960px)')
 const installedApp=window.matchMedia('(display-mode: standalone)')
 const showWebTools=()=>desktopLayout.matches&&!installedApp.matches&&navigator.standalone!==true
-const manage=container=>window.PRHAccess.render(container,()=>login());
 'use strict';
 const $=q=>document.querySelector(q), view=$('#view'), modal=$('#modal'),doctor=$('#doctor');
-const paths={Locum:'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M19 8v6M16 11h6',Access:'M3 21v-2a6 6 0 0 1 12 0v2M9 3a4 4 0 1 0 .01 0M16 11l2 2 4-5',Home:'M3 10L12 3L21 10V21H15V14H9V21H3Z',Schedule:'M3 5H21V21H3ZM3 10H21M8 3V7M16 3V7M8 15H10M14 15H16',Call:'M21 14A9 9 0 0 1 10 3A9 9 0 1 0 21 14Z',Requests:'M7 5H4V22H20V5H17M8 3H16V7H8ZM8 13H16M8 17H13',Fairness:'M4 20V12M12 20V4M20 20V8',sun:'M12 7a5 5 0 1 0 .01 0M12 2V4M12 20V22M2 12H4M20 12H22M5 5L6 6M18 18L19 19M5 19L6 18M18 6L19 5',next:'M9 5L16 12L9 19',prev:'M15 5L8 12L15 19',export:'M12 2V15M7 10L12 15L17 10M4 15V21H20V15',service:'M10 3H14V10H21V14H14V21H10V14H3V10H10Z',plus:'M12 4V20M4 12H20'};
+const paths={Locum:'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M19 8v6M16 11h6',Home:'M3 10L12 3L21 10V21H15V14H9V21H3Z',Schedule:'M3 5H21V21H3ZM3 10H21M8 3V7M16 3V7M8 15H10M14 15H16',Call:'M21 14A9 9 0 0 1 10 3A9 9 0 1 0 21 14Z',Requests:'M7 5H4V22H20V5H17M8 3H16V7H8ZM8 13H16M8 17H13',Fairness:'M4 20V12M12 20V4M20 20V8',sun:'M12 7a5 5 0 1 0 .01 0M12 2V4M12 20V22M2 12H4M20 12H22M5 5L6 6M18 18L19 19M5 19L6 18M18 6L19 5',next:'M9 5L16 12L9 19',prev:'M15 5L8 12L15 19',export:'M12 2V15M7 10L12 15L17 10M4 15V21H20V15',service:'M10 3H14V10H21V14H14V21H10V14H3V10H10Z',plus:'M12 4V20M4 12H20'};
 const icon=k=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+paths[k]+'"/></svg>';
 const tabs=['Home','Schedule','Call','Requests','Fairness','Locum'];let pid='';
 let canManage=false,email='',locked=false,signing=false,locumPanel=null
@@ -46,7 +45,7 @@ async function logout(){
 
 let historyRows=[],notice='',saving=false,rev=0; const types=['Vacation','No call','No ICU week','No GIM week','Weekends off','Nephro week request','Resp week request'];
 let weeks=[],calls={},people=[],dates=[],months=[],ready=false,failed=false,checked='',wi=0,mi=0,tab='Home',filter='schedule';
-let periods=[],openAccess=location.hash==='#access';
+let periods=[];
 let activeRefresh=null
 function sync(){
  if(locked||saving)return
@@ -71,9 +70,8 @@ async function loadPublished(){
    history.replaceState(null,'',location.pathname);
    if(target==='locum'&&showWebTools())tab='Locum';else if(target==='admin'&&canManage&&showWebTools()){location.replace('./admin.html?v=2');return}
  }
- if(openAccess&&canManage&&showWebTools())tab='Access';
- if(openAccess){openAccess=false;history.replaceState(null,'',location.pathname)}
- if((tab==='Access'&&(!canManage||!showWebTools()))||(['Fairness','Locum'].includes(tab)&&!showWebTools()))tab='Home';
+ if(location.hash==='#access')history.replaceState(null,'',location.pathname+location.search);
+ if(['Fairness','Locum'].includes(tab)&&!showWebTools())tab='Home';
  checked=new Date().toLocaleString('en-CA',{timeZone:'America/Vancouver',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
  ready=true;failed=false;
  }catch{if(before===rev)failed=true}finally{if(before===rev&&!locked)render()}
@@ -83,7 +81,7 @@ const localDay=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Vancouver'
 let today=localDay();
 const currentWeek=()=>Math.max(0,weeks.findLastIndex(w=>w.start<=today));
 const currentMonth=()=>Math.max(0,months.findLastIndex(m=>m<=today.slice(0,7)));
-function navigation(){ $('nav').innerHTML=(showWebTools()?(canManage?[...tabs,'Access']:tabs):tabs.filter(t=>!['Locum','Fairness'].includes(t))).map(t=>'<button data-tab="'+t+'">'+icon(t)+(t==='Access'?'Physician Access':t==='Requests'?'Call Requests':t==='Home'?'My schedule':t==='Schedule'?'Team':t)+'</button>').join('');}
+function navigation(){ $('nav').innerHTML=(showWebTools()?tabs:tabs.filter(t=>!['Locum','Fairness'].includes(t))).map(t=>'<button data-tab="'+t+'">'+icon(t)+(t==='Requests'?'Call Requests':t==='Home'?'My schedule':t==='Schedule'?'Team':t)+'</button>').join('');}
 $('nav').onclick=e=>{const b=e.target.closest('button');if(b){if(saving)return;if(tab==='Locum'&&b.dataset.tab!=='Locum'&&locumPanel&&!locumPanel.canLeave())return;tab=b.dataset.tab;render();if(tab==='Home'&&$('#personal'))positionCalendar($('#personal'));window.scrollTo(0,0)}};
 const names={OP1:'Outpatients 1',OP2:'Outpatients 2',OP3:'Outpatients 3',CAR1:'Cardiology 1',CAR2:'Cardiology 2',Resp:'Respirology',Nephro:'Nephrology'};
 function events(p){
@@ -533,7 +531,7 @@ async function calendarDialog(){
  }catch{feed.textContent='Could not load your subscription link. Close and try again.'}
 }
 function render(){if(locked)return;
- if((tab==='Access'&&(!canManage||!showWebTools()))||(['Fairness','Locum'].includes(tab)&&!showWebTools()))tab='Home';
+ if(['Fairness','Locum'].includes(tab)&&!showWebTools())tab='Home';
  view.classList.toggle('desktop-wide',showWebTools()&&['Requests','Fairness','Locum'].includes(tab));
  const previous=$('#personal')?.scrollTop;
  navigation();
@@ -546,13 +544,6 @@ function render(){if(locked)return;
    return;
  }
  locumPanel=null;
- if(canManage&&showWebTools()&&tab==='Access'){
-   if(!$('#accessPanel')){
-     view.innerHTML='<section id="accessPanel"></section><button class="link wide" id="logout">Sign out</button>';
-     manage($('#accessPanel'));
-   }
-   return;
- }
  const empty='<div class="hero"><div class="eyebrow">Published schedule</div><h2>No schedule published yet</h2><p>Weeks and calls will appear here once the administrator publishes them.</p></div>';
  view.innerHTML=(failed?'<p class="warn" role="alert">Could not refresh.'+(ready?' Showing previously loaded data.':' Please try again.')+'</p>':'')+
  (!ready?(failed?'':'<p role="status">Checking published schedule…</p>'):tab==='Requests'?requests():!dates.length?empty+(tab==='Home'?'<button class="wide" id="export">Calendar</button>':''):tab==='Schedule'&&!weeks.length?'<p>No published weeks.</p>':({Home:home,Schedule:schedule,Call:calendar,Fairness:fairness})[tab]())+
@@ -568,7 +559,7 @@ function render(){if(locked)return;
 }
 view.onclick=e=>{
  const b=e.target.closest('button');if(!b)return;
- if(canManage&&tab==='Access'&&b.id==='reloadAccess')return manage($('#accessPanel'));if(b.id==='logout'){if(tab==='Locum'&&locumPanel&&!locumPanel.canLeave())return;return logout();}if(b.id==='refresh'){b.textContent='Refreshing…';return sync()}
+ if(b.id==='logout'){if(tab==='Locum'&&locumPanel&&!locumPanel.canLeave())return;return logout();}if(b.id==='refresh'){b.textContent='Refreshing…';return sync()}
  if(b.dataset.period){filter=b.dataset.period;return render()}
  if(b.id==='pc-now'){positionCalendar($('#personal'));return}
  if(b.dataset.event!==undefined)return eventInfo(Number(b.dataset.event))
