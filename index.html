@@ -186,7 +186,46 @@ main.desktop-wide{max-width:1260px}
 #rq button.rq-remove{color:#9c3030;border-color:#e3b7b7;grid-column:1/-1;justify-self:end;margin:5px 0;min-height:42px}
 #rq.mobile-request-calendar button.rq-remove{width:100%;margin-top:8px}
 #rq button.rq-remove:hover{background:#fff1f1;border-color:#9c3030}
+</style><style>#locumPanel #rq.locum-rq [hidden]{display:none!important}
+
+#locumPanel #rq .locum-count{border:1px solid #d3dfe7;color:#334e63;background:#fff;border-radius:22px;font:600 13px system-ui;padding:8px 12px}
+#locumPanel #rq .locum-month-nav{margin-top:15px}
+#locumPanel #rq .locum-month-nav button:disabled{opacity:.45;cursor:not-allowed;background:#fff;border-color:#d3dfe7}
+#locumPanel #rq .rq-grid .day-cell{width:100%;height:auto;min-height:78px;justify-content:flex-start}
+#locumPanel #rq .rq-grid .day-cell:disabled{background:#f8fafc;color:#9aa7b5;border-color:transparent;cursor:not-allowed}
+#locumPanel #rq .rq-grid .locum-selected{background:#eaf4f5;border-color:#90c4bd;color:#193247}
+#locumPanel #rq .rq-grid .day-cell:hover:not(:disabled){border-color:#167468}
+#locumPanel #rq .rq-grid .day-cell .day-num{text-align:left;font-size:13px;padding:0;color:inherit}
+#locumPanel #rq .locum-tags{display:flex;gap:3px;flex-wrap:wrap}
+#locumPanel #rq .locum-tags:empty{display:none}
+#locumPanel #rq .rq-row{grid-template-columns:minmax(120px,1.4fr) minmax(70px,1fr) minmax(100px,2fr) minmax(70px,1fr)}
+#locumPanel #rq .locum-coverage-row{align-items:start}
+#locumPanel #rq .locum-coverage-row .checkbox-grid{display:flex;flex-wrap:wrap;gap:5px}
+#locumPanel #rq .locum-coverage-row .check-card{display:flex;align-items:center;gap:4px;padding:3px;border:0;background:transparent}
+#locumPanel #rq .locum-coverage-row .check-card .rq-tag{padding:3px 6px;font-size:12px}
+#locumPanel #rq .btn.primary{background:#164961;color:white;border-color:#164961;padding:11px 18px}
+#locumPanel #rq .inline-actions{justify-content:flex-end;margin-top:18px!important}
+#locumPanel #rq .locum-date-row button,#locumPanel #rq .locum-coverage-row>button{justify-self:end}
+@container(max-width:650px){#locumPanel #rq .rq-row:not(.rq-head){grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}#locumPanel #rq .rq-grid .day-cell{padding:3px;min-height:62px}}
+
+#locumPanel .locum-shell{padding:22px}
+#locumPanel .locum-toolbar{display:flex;align-items:center;justify-content:space-between;gap:16px}
+#locumPanel .locum-toolbar label{display:flex;align-items:center;gap:10px;margin:0;font-size:14px}
+#locumPanel .locum-toolbar select{margin:0;width:auto;min-width:160px}
+#locumPanel .locum-tabs{display:flex;gap:4px;margin:18px 0 12px;padding:4px;border-radius:10px;background:#edf3f6;flex-wrap:wrap}
+#locumPanel .locum-tabs button{border:0;background:transparent;color:#334e63;border-radius:7px;padding:9px 14px;flex:1;font-size:14px}
+#locumPanel .locum-tabs button[aria-pressed=true]{background:#164961;color:white}
+#locumPanel #locumMessage:not(:empty){margin:10px 0;color:#007366;font-weight:600}
+#locumPanel #locumMessage.warn{color:#aa3434}
+#locumPanel #rq{padding:14px 0 0;border:0;border-top:1px solid var(--line);border-radius:0;background:transparent;box-shadow:none}
+#locumPanel #rq .detail-box{background:#f1f6f9;padding:12px;border-radius:8px;margin:10px 0;font-size:14px}
+#locumPanel #rq .selector-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#locumPanel #rq .hidden{display:none}
+#locumPanel #rq .inline-actions{display:flex;justify-content:flex-end}
+#locumPanel #rq input[type=checkbox]{width:16px;height:16px;min-height:0;margin:0;padding:0;accent-color:#007366}
+#locumPanel #rq label.check-card{margin:0;cursor:pointer}
+#locumPanel #rq .rq-grid button .rq-tag{display:inline-block}
 </style></head>
 <body><header><div class="brand"><img src="icon.png" alt=""><div>PRH Schedule<small>Internal Medicine</small></div></div><strong class="tag mine" id="doctor"></strong></header>
 <main id="view"><p>Checking sign-in…</p></main><footer hidden><nav aria-label="Main"></nav></footer><dialog id="modal"></dialog>
-<script src="access.js?v=1"></script><script src="portal.js?v=monday1"></script></body></html>
+<script src="access.js?v=1"></script><script src="locum-panel.js?v=inline1"></script><script src="portal.js?v=inline1"></script></body></html>
