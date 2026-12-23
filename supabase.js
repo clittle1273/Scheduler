@@ -53,7 +53,7 @@
         method: 'GET',
         headers: headers()
       });
-      if(!bootState&&(resp.status===401||resp.status===403)) location.replace(resp.status===401?'./#'+document.body.dataset.page:'./'); if(!resp.ok){
+      if(!bootState&&(resp.status===401||resp.status===403)) location.replace(resp.status===401?'./index.html#'+document.body.dataset.page:'./index.html'); if(!resp.ok){
         const text = await resp.text().catch(() => '');
         console.error('Supabase fetch failed', resp.status, text);
         return { __fetchError: true, status: resp.status, body: text };

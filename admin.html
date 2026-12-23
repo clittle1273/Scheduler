@@ -1,6 +1,6 @@
 <!doctype html>
 <html>
-<head><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-8jalamHR+UacoODrDWG/Zf04Bn09k2GMx3lMjo1+UQ4=' 'sha256-R/XUanCGGO0IcIl20rzVVE5oQOiobyphkjooX84bRZU=' 'sha256-e9pEjeIgBUa760l9lnDmE9krWR9r2NpU7ygWMsjimqc=' 'sha256-tARBtZ+0FcsAQbSSFFdURUv3BrZnZ0HDKo4clYBrHBI='; connect-src https://sptnpbtwlowhurtqhnqv.supabase.co; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'"><script src="./client.js?v=20261223a"></script>
+<head><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-YlmZ10pFEd7vYh6N9MThSQ9FEgClAd+qg5jHbovuB2E=' 'sha256-R/XUanCGGO0IcIl20rzVVE5oQOiobyphkjooX84bRZU=' 'sha256-e9pEjeIgBUa760l9lnDmE9krWR9r2NpU7ygWMsjimqc=' 'sha256-xajNQivyTIfUmVQ+FVpVkDerPqkc6GpCRNRJUa7LMmY='; connect-src https://sptnpbtwlowhurtqhnqv.supabase.co; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'"><script src="./client.js?v=20261223a"></script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Admin Dashboard</title>
@@ -297,13 +297,13 @@ thead .service-Weekend{background:var(--svc-weekend)!important}
 #rq .rq-grid .rq-tag{font-size:10px}
 }
 </style>
-<script src="./supabase.js?v=prh-20261223a"></script>
+<script src="./supabase.js?v=prh-20261223b"></script>
 <link rel="stylesheet" href="./scheduler.css">
 <style>.service-header .duty-icon{display:block;margin:0 auto 3px}.day-note .duty-icon{width:14px;height:14px;margin-right:3px}.agenda-duty .duty-icon{margin-right:3px}</style>
 <style>.fair-choice{display:flex;background:#edf3f7;border-radius:12px;padding:4px;gap:4px;width:min(100%,370px);box-sizing:border-box}.fair-choice button{flex:1;min-height:40px;border:none;border-radius:9px;background:transparent;color:#40576c;font:600 14px system-ui;padding:6px;cursor:pointer;justify-content:center}.fair-choice button[aria-pressed=true]{background:#164961;color:white}#periodDates{font-size:13px;color:#496172;margin:10px 0 16px}</style></head>
 <body data-page="admin">
 <script>window.addEventListener('pagehide',()=>document.body.replaceChildren())
-window.addEventListener('pageshow',e=>{if(e.persisted)location.replace('./')})
+window.addEventListener('pageshow',e=>{if(e.persisted)location.replace('./index.html')})
 document.addEventListener('click',e=>{if(e.target.closest('[data-excel]'))window.exportMasterExcel();if(e.target.closest('[data-pdf]'))window.exportMasterPDF()})
 window.PAGE_TYPE=document.body.dataset.page;
 function tableToCSV(table){
@@ -2466,8 +2466,8 @@ function chipForOwner(state, ownerId, kind=''){
             ${tabs.map(t => `<button data-tab="${t.key}" class="${t.active?'active':''}">${safe(t.label)}</button>`).join('')}
           </nav>
           <div class="side-footer">
-            <a href="./" style="color:inherit">Physician portal</a>
-            <a href="./admin.html" style="color:inherit">Admin dashboard</a>
+            <a href="./index.html" style="color:inherit">Physician portal</a>
+            <a href="./admin.html?v=2" style="color:inherit">Admin dashboard</a>
           </div>
         </aside>
         <main class="main-panel">
@@ -2597,7 +2597,7 @@ function chipForOwner(state, ownerId, kind=''){
     renderAdminSummaryBar();
     const active = { key:'overview' };
     function redraw(tabKey){
-      if(tabKey==='access'){location.assign('./#access');return;}
+      if(tabKey==='access'){location.assign('./index.html#access');return;}
       active.key = tabKey || active.key;
       els('.side-nav button').forEach(btn=>btn.classList.toggle('active',btn.dataset.tab===active.key));
       renderAdminSummaryBar();
@@ -2651,7 +2651,7 @@ function chipForOwner(state, ownerId, kind=''){
         if(inspector) inspector.innerHTML = '';
         bindOverrides();
       } else if(active.key === 'locums'){
-        main.innerHTML = '<a class="btn" href="./locum.html">Edit locum availability</a>'+renderLocumCoverage(st);
+        main.innerHTML = '<a class="btn" href="./locum.html?v=2">Edit locum availability</a>'+renderLocumCoverage(st);
         if(inspector) inspector.innerHTML = '';
       } else if(active.key === 'publish'){
         main.innerHTML = renderPublishReview(st, summary);

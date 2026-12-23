@@ -103,7 +103,7 @@ async function loadPublished(){
  if(location.hash==='#admin'||location.hash==='#locum'){
    const target=location.hash.slice(1);
    history.replaceState(null,'',location.pathname);
-   if(canManage&&desktopLayout.matches){location.replace('./'+target+'.html');return}
+   if(canManage&&desktopLayout.matches){location.replace('./'+target+'.html?v=2');return}
  }
  if(openAccess&&canManage)tab='Access';
  if(openAccess){openAccess=false;history.replaceState(null,'',location.pathname)}
@@ -474,7 +474,7 @@ function render(){if(locked)return;
  const empty='<div class="hero"><div class="eyebrow">Published schedule</div><h2>No schedule published yet</h2><p>Weeks and calls will appear here once the administrator publishes them.</p></div>';
  view.innerHTML=(failed?'<p class="warn" role="alert">Could not refresh.'+(ready?' Showing previously loaded data.':' Please try again.')+'</p>':'')+
  (!ready?(failed?'':'<p role="status">Checking published schedule…</p>'):tab==='Requests'?requests():!dates.length?empty+(tab==='Home'?'<button class="wide" id="export">Calendar</button>':''):tab==='Schedule'&&!weeks.length?'<p>No published weeks.</p>':({Home:home,Schedule:schedule,Call:calendar,Fairness:fairness})[tab]())+
- (checked?'<p class="hint">Checked '+checked+' PT</p>':'')+'<button class="link" id="refresh">Refresh schedule</button>'+(canManage&&desktopLayout.matches?'<a class="wide" href="./admin.html">Admin dashboard</a>':'')+'<button class="link wide" id="logout">Sign out</button>';
+ (checked?'<p class="hint">Checked '+checked+' PT</p>':'')+'<button class="link" id="refresh">Refresh schedule</button>'+(canManage&&desktopLayout.matches?'<a class="wide" href="./admin.html?v=2">Admin dashboard</a>':'')+'<button class="link wide" id="logout">Sign out</button>';
  if($('#rq'))bindPersonalRequests(pid);
  const scroller=$('#personal')
  if(scroller){
