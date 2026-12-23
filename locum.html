@@ -1,6 +1,6 @@
 <!doctype html>
 <html>
-<head><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-YlmZ10pFEd7vYh6N9MThSQ9FEgClAd+qg5jHbovuB2E=' 'sha256-R/XUanCGGO0IcIl20rzVVE5oQOiobyphkjooX84bRZU=' 'sha256-e9pEjeIgBUa760l9lnDmE9krWR9r2NpU7ygWMsjimqc=' 'sha256-xI7gIWvkCYtscM8kgy63ZuFmtaSbClJvy7+iuRujOjA='; connect-src https://sptnpbtwlowhurtqhnqv.supabase.co; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'"><script src="./client.js?v=20261223c"></script>
+<head><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-YlmZ10pFEd7vYh6N9MThSQ9FEgClAd+qg5jHbovuB2E=' 'sha256-R/XUanCGGO0IcIl20rzVVE5oQOiobyphkjooX84bRZU=' 'sha256-e9pEjeIgBUa760l9lnDmE9krWR9r2NpU7ygWMsjimqc=' 'sha256-oQ086vWWQ1kxu4AYSE6OQ/chhEuZaZTQoXVQNbNPaUo='; connect-src https://sptnpbtwlowhurtqhnqv.supabase.co; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'"><script src="./client.js?v=20261223c"></script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Locum availability</title>
@@ -300,7 +300,29 @@ thead .service-Weekend{background:var(--svc-weekend)!important}
 <script src="./supabase.js?v=locum1"></script>
 <link rel="stylesheet" href="./scheduler.css"><style>body[data-page=locum] .side-footer{display:flex;flex-wrap:wrap;gap:16px;color:white}body[data-page=locum] .side-footer a{padding:8px 0;text-decoration:underline}body[data-page=locum] .sidebar .side-footer{margin-top:12px}</style>
 <style>.service-header .duty-icon{display:block;margin:0 auto 3px}.day-note .duty-icon{width:14px;height:14px;margin-right:3px}.agenda-duty .duty-icon{margin-right:3px}</style>
-<style>.fair-choice{display:flex;background:#edf3f7;border-radius:12px;padding:4px;gap:4px;width:min(100%,370px);box-sizing:border-box}.fair-choice button{flex:1;min-height:40px;border:none;border-radius:9px;background:transparent;color:#40576c;font:600 14px system-ui;padding:6px;cursor:pointer;justify-content:center}.fair-choice button[aria-pressed=true]{background:#164961;color:white}#periodDates{font-size:13px;color:#496172;margin:10px 0 16px}</style></head>
+<style>.fair-choice{display:flex;background:#edf3f7;border-radius:12px;padding:4px;gap:4px;width:min(100%,370px);box-sizing:border-box}.fair-choice button{flex:1;min-height:40px;border:none;border-radius:9px;background:transparent;color:#40576c;font:600 14px system-ui;padding:6px;cursor:pointer;justify-content:center}.fair-choice button[aria-pressed=true]{background:#164961;color:white}#periodDates{font-size:13px;color:#496172;margin:10px 0 16px}</style><style>
+body[data-page=locum] #rq.locum-rq [hidden]{display:none!important}
+body[data-page=locum] .page-shell:has(#rq.locum-rq) .inspector{display:none}
+body[data-page=locum] #rq .locum-count{border:1px solid #d3dfe7;color:#334e63;background:#fff;border-radius:22px;font:600 13px system-ui;padding:8px 12px}
+body[data-page=locum] #rq .locum-month-nav{margin-top:15px}
+body[data-page=locum] #rq .locum-month-nav button:disabled{opacity:.45;cursor:not-allowed;background:#fff;border-color:#d3dfe7}
+body[data-page=locum] #rq .rq-grid .day-cell{width:100%;height:auto;min-height:78px;justify-content:flex-start}
+body[data-page=locum] #rq .rq-grid .day-cell:disabled{background:#f8fafc;color:#9aa7b5;border-color:transparent;cursor:not-allowed}
+body[data-page=locum] #rq .rq-grid .locum-selected{background:#eaf4f5;border-color:#90c4bd;color:#193247}
+body[data-page=locum] #rq .rq-grid .day-cell:hover:not(:disabled){border-color:#167468}
+body[data-page=locum] #rq .rq-grid .day-cell .day-num{text-align:left;font-size:13px;padding:0;color:inherit}
+body[data-page=locum] #rq .locum-tags{display:flex;gap:3px;flex-wrap:wrap}
+body[data-page=locum] #rq .locum-tags:empty{display:none}
+body[data-page=locum] #rq .rq-row{grid-template-columns:minmax(120px,1.4fr) minmax(70px,1fr) minmax(100px,2fr) minmax(70px,1fr)}
+body[data-page=locum] #rq .locum-coverage-row{align-items:start}
+body[data-page=locum] #rq .locum-coverage-row .checkbox-grid{display:flex;flex-wrap:wrap;gap:5px}
+body[data-page=locum] #rq .locum-coverage-row .check-card{display:flex;align-items:center;gap:4px;padding:3px;border:0;background:transparent}
+body[data-page=locum] #rq .locum-coverage-row .check-card .rq-tag{padding:3px 6px;font-size:12px}
+body[data-page=locum] #rq .btn.primary{background:#164961;color:white;border-color:#164961;padding:11px 18px}
+body[data-page=locum] #rq .inline-actions{justify-content:flex-end;margin-top:18px!important}
+body[data-page=locum] #rq .locum-date-row button,body[data-page=locum] #rq .locum-coverage-row>button{justify-self:end}
+@container(max-width:650px){body[data-page=locum] #rq .rq-row:not(.rq-head){grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}body[data-page=locum] #rq .rq-grid .day-cell{padding:3px;min-height:62px}}
+</style></head>
 <body data-page="locum">
 <script>window.addEventListener('pagehide',()=>document.body.replaceChildren())
 window.addEventListener('pageshow',e=>{if(e.persisted)location.replace('./index.html')})
@@ -3657,6 +3679,50 @@ function renderOverrides(state){
     html += `</div></div>`;
     return html;
   }
+  // Use the same card, controls, calendar grid and tags as Call Requests.
+  const locumView={coverage:{mode:'calendar',month:''},calls:{mode:'calendar',month:''},weekends:{mode:'calendar',month:''}};
+  const locumPalette={ICU:['#a52947','#ffedf1'],GIM:['#235a89','#e5eefb'],CAR1:['#a52947','#ffedf1'],CAR2:['#a52947','#ffedf1'],OP1:['#415776','#e6eef9'],OP2:['#415776','#e6eef9'],OP3:['#415776','#e6eef9'],Resp:['#115795','#e2f2ff'],Nephro:['#006453','#dbf7ec'],call:['#6736a5','#f1eaff'],weekend:['#995000','#fff1d8'],coverage:['#006453','#dbf7ec']};
+  function locumTag(key,label=key){
+    const [ink,bg]=locumPalette[key]||['#344459','#eef2f5'];
+    return '<span class="rq-tag" style="color:'+ink+';background:'+bg+'">'+safe(label)+'</span>';
+  }
+  function locumHeader(title,mode,loc){
+    return '<section id="rq" class="card locum-rq"><div class="rq-bar"><h2>'+safe(title)+'</h2><div class="rq-group" role="group" aria-label="Availability view"><button type="button" data-loc-view="list" aria-pressed="'+(locumView[mode].mode==='list')+'">List</button><button type="button" data-loc-view="calendar" aria-pressed="'+(locumView[mode].mode==='calendar')+'">Calendar</button></div></div><div class="rq-stats"><span class="locum-count" id="locumSelectionCount"></span>'+(mode==='coverage'?'':'<span class="locum-count">'+safe(loc.generalLocum?'General Locum':'Covering '+(loc.coveringPhysician||'Physician'))+'</span>')+'</div>';
+  }
+  function locumMonth(monthKey,buildCell){
+    const [y,m]=monthKey.split('-').map(Number),first=new Date(y,m-1,1),offset=(first.getDay()+6)%7,count=new Date(y,m,0).getDate();
+    return '<div data-loc-month="'+monthKey+'" class="locum-month"><div class="rq-grid">'+['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d=>'<b>'+d+'</b>').join('')+'<div></div>'.repeat(offset)+Array.from({length:count},(_,i)=>buildCell(monthKey+'-'+String(i+1).padStart(2,'0'),i+1)).join('')+'</div></div>';
+  }
+  function locumCalendarNav(){
+    return '<div class="rq-bar locum-month-nav"><button type="button" id="locumPrevMonth">‹ Previous</button><strong id="locumMonthLabel"></strong><button type="button" id="locumNextMonth">Next ›</button></div>';
+  }
+  function bindLocumView(mode,calendarId){
+    const view=locumView[mode],strip=el('#'+calendarId),months=[...strip.querySelectorAll('[data-loc-month]')],keys=months.map(m=>m.dataset.locMonth),nav=el('.locum-month-nav');
+    if(!keys.includes(view.month))view.month=keys[0];
+    function paint(){
+      const index=keys.indexOf(view.month);
+      months.forEach(m=>m.hidden=m.dataset.locMonth!==view.month);
+      el('#locumMonthLabel').textContent=view.month?monthLabel(view.month):'No dates in schedule';
+      el('#locumPrevMonth').disabled=index<=0;el('#locumNextMonth').disabled=index<0||index===keys.length-1;
+      strip.hidden=nav.hidden=view.mode==='list';
+      els('[data-loc-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.locView===view.mode)));
+    }
+    els('[data-loc-view]').forEach(b=>b.onclick=()=>{view.mode=b.dataset.locView;paint()});
+    el('#locumPrevMonth').onclick=()=>{const n=keys.indexOf(view.month);if(n>0){view.month=keys[n-1];paint()}};
+    el('#locumNextMonth').onclick=()=>{const n=keys.indexOf(view.month);if(n<keys.length-1){view.month=keys[n+1];paint()}};
+    paint();
+  }
+  function paintLocumCell(button,on,tags){
+    button.classList.toggle('locum-selected',on);
+    button.setAttribute('aria-pressed',String(on));
+    button.querySelector('.locum-tags').innerHTML=on?tags:'';
+  }
+  function locumDateRows(loc,dates,mode,remove){
+    const list=el('#locumDateSelections'),kind=mode==='calls'?'call':'weekend',label=mode==='calls'?'Weekday call':'Weekend call';
+    el('#locumSelectionCount').textContent=dates.size+' selected';
+    list.innerHTML=dates.size?'<h3>Selected availability</h3><div class="rq-row rq-head"><span>Date</span><span>Locum</span><span>Availability</span><span>Action</span></div>'+[...dates].sort().map(d=>'<div class="rq-row locum-date-row"><span>'+safe(d)+'</span><strong>'+safe(loc.name)+'</strong>'+locumTag(kind,label)+'<button type="button" data-loc-remove="'+safe(d)+'">Remove</button></div>').join(''):'<p class="small">No dates selected.</p>';
+    list.querySelectorAll('[data-loc-remove]').forEach(b=>b.onclick=()=>remove(b.dataset.locRemove));
+  }
   function renderLocumCoverageEditor(state, loc){
     const weeks = getUpcomingWeeks(state);
     const start = state.settings.scheduleStart || weeks[0]?.weekStart || window.SchedulerEngine.iso(new Date());
@@ -3671,24 +3737,23 @@ function renderOverrides(state){
         cur = window.SchedulerEngine.addDays(cur,1);
       }
     });
-    return `<div class="card">
-      <div class="section-title"><h2>Weekly Service Coverage</h2></div>
+    return `${locumHeader('Weekly Service Coverage','coverage',loc)}
       <div class="selector-grid">
         <div><label class="small">Coverage Type</label><select id="locumGeneralType" class="field" style="width:100%"><option value="general" ${loc.generalLocum?'selected':''}>General Locum</option><option value="covering" ${!loc.generalLocum?'selected':''}>Covering for Specific Physician</option></select></div>
         <div ${loc.generalLocum?'class="hidden"':''} id="coveringWrap"><label class="small">Covering Physician</label><select id="coveringPhysician" class="field" style="width:100%">${state.physicians.map(p => `<option value="${p.id}" ${loc.coveringPhysician===p.id?'selected':''}>${safe(p.name)}</option>`).join('')}</select></div>
       </div>
       <div class="detail-box" style="margin-top:12px">Click any weekday in the calendar to select that Monday to Friday service week. Selected weeks appear below so you can choose which services you are covering.</div>
-      <div id="locumCoverageCalendar" class="calendar-months">${monthKeys.map(monthKey => renderMonthCalendar(monthKey, (dateStr, day) => {
+      ${locumCalendarNav()}<div id="locumCoverageCalendar" class="calendar-months">${monthKeys.map(monthKey => locumMonth(monthKey, (dateStr, day) => {
         const weekStart = weekByDate[dateStr];
         const selected = weekStart && selectedMap[weekStart];
         const weekend = [0,6].includes(new Date(dateStr+'T12:00:00').getDay());
         const cls = ['day-cell', weekend ? 'weekend-muted' : '', weekStart ? 'clickable' : 'disabled', selected ? 'range-selected' : ''].join(' ').trim();
-        const serviceText = selected ? `<span class="day-note">${safe((selected||[]).join(', '))}</span>` : '';
-        return `<button type="button" class="${cls}" data-loc-coverage-date="${dateStr}" ${weekStart ? '' : 'disabled'}><span class="day-num">${day}</span>${serviceText}</button>`;
+        const serviceText = selected ? (selected.length?selected.map(x=>locumTag(x)).join(''):locumTag('coverage','Selected')) : '';
+        return `<button type="button" class="${cls}" data-loc-coverage-date="${dateStr}" ${weekStart ? '' : 'disabled'}><strong class="day-num">${day}</strong><span class="locum-tags">${serviceText}</span></button>`;
       })).join('')}</div>
       <div id="locumCoverageSelections" style="margin-top:14px"></div>
       <div class="inline-actions" style="margin-top:14px"><button class="btn primary" id="saveLocumCoverage">Save Coverage</button></div>
-    </div>`;
+    </section>`;
   }
   function bindLocumCoverageEditor(locumId){
     const state = S();
@@ -3704,33 +3769,35 @@ function renderOverrides(state){
       }
     });
     const typeSel = el('#locumGeneralType'); if(typeSel) typeSel.onchange = () => { el("#coveringWrap").classList.toggle("hidden",typeSel.value==="general"); };
-    function redrawSelections(){
-      const wrap = el('#locumCoverageSelections');
-      const selectedWeeks = weeks.filter(w => selectedMap[w.weekStart]);
-      wrap.innerHTML = selectedWeeks.length ? selectedWeeks.map(w => `
-        <div class="list-item coverage-row">
-          <div><strong>${safe(w.weekStart)} to ${safe(w.weekEnd)}</strong><div class="small">Select services for this week</div></div>
-          <div class="checkbox-grid">${serviceRows.filter(s => !['Echo','Weekend'].includes(s)).map(service => `<label class="check-card"><input type="checkbox" data-week-service="${w.weekStart}|${service}" ${selectedMap[w.weekStart].has(service)?'checked':''}> ${safe(service)}</label>`).join('')}</div>
-        </div>`).join('') : '<div class="detail-box">No weeks selected yet.</div>';
-      els('[data-week-service]').forEach(cb => cb.onchange = () => {
-        const [week, service] = cb.dataset.weekService.split('|');
-        if(!selectedMap[week]) selectedMap[week] = new Set();
-        if(cb.checked) selectedMap[week].add(service); else selectedMap[week].delete(service);
+    function paintCells(){
+      els('[data-loc-coverage-date]').forEach(b=>{
+        const ws=weekByDate[b.dataset.locCoverageDate],set=ws&&selectedMap[ws],on=!!set;
+        b.classList.toggle('range-selected',on);
+        paintLocumCell(b,on,on&&set.size?[...set].sort().map(k=>locumTag(k)).join(''):locumTag('coverage','Selected'));
       });
+      el('#locumSelectionCount').textContent=Object.keys(selectedMap).length+' coverage week'+(Object.keys(selectedMap).length===1?'':'s');
     }
-    els('[data-loc-coverage-date]').forEach(btn => btn.onclick = () => {
-      const dateStr = btn.dataset.locCoverageDate;
-      const weekStart = weekByDate[dateStr];
-      if(!weekStart) return;
-      if(selectedMap[weekStart]) delete selectedMap[weekStart];
-      else selectedMap[weekStart] = new Set();
-      redrawSelections();
-      els('[data-loc-coverage-date]').forEach(b => {
-        const ws = weekByDate[b.dataset.locCoverageDate];
-        b.classList.toggle('range-selected', !!(ws && selectedMap[ws]));
+    function redrawSelections(){
+      const wrap=el('#locumCoverageSelections');
+      const selectedWeeks=Object.keys(selectedMap).sort();
+      wrap.innerHTML=selectedWeeks.length?'<h3>Selected coverage weeks</h3><div class="rq-row rq-head"><span>Dates</span><span>Locum</span><span>Services</span><span>Action</span></div>'+selectedWeeks.map(ws=>{
+        const end=window.SchedulerEngine.iso(window.SchedulerEngine.addDays(window.SchedulerEngine.parseDate(ws),4));
+        return '<div class="rq-row locum-coverage-row"><span>'+safe(ws)+' – '+safe(end)+'</span><strong>'+safe(loc.name)+'</strong><div class="checkbox-grid">'+serviceRows.filter(k=>!['Echo','Weekend'].includes(k)).map(k=>'<label class="check-card"><input type="checkbox" data-week-service="'+safe(ws)+'|'+safe(k)+'" '+(selectedMap[ws].has(k)?'checked':'')+'>'+locumTag(k)+'</label>').join('')+'</div><button type="button" data-loc-remove-week="'+safe(ws)+'">Remove</button></div>';
+      }).join(''):'<p class="small">No weeks selected yet.</p>';
+      els('[data-week-service]').forEach(cb=>cb.onchange=()=>{
+        const [week,service]=cb.dataset.weekService.split('|');
+        if(!selectedMap[week])return;
+        if(cb.checked)selectedMap[week].add(service);else selectedMap[week].delete(service);
+        paintCells();
       });
+      els('[data-loc-remove-week]').forEach(b=>b.onclick=()=>{delete selectedMap[b.dataset.locRemoveWeek];redrawSelections();paintCells()});
+    }
+    els('[data-loc-coverage-date]').forEach(btn=>btn.onclick=()=>{
+      const ws=weekByDate[btn.dataset.locCoverageDate];if(!ws)return;
+      if(selectedMap[ws])delete selectedMap[ws];else selectedMap[ws]=new Set();
+      redrawSelections();paintCells();
     });
-    redrawSelections();
+    redrawSelections();paintCells();bindLocumView('coverage','locumCoverageCalendar');
     el('#saveLocumCoverage').onclick = () => {
       const current = S();
       const loc2 = current.locums.find(l => l.id === locumId);
@@ -3750,36 +3817,37 @@ function renderOverrides(state){
     const end = state.settings.scheduleEnd || window.SchedulerEngine.iso(window.SchedulerEngine.addDays(window.SchedulerEngine.parseDate(start), 56));
     const monthKeys = monthKeysBetween(start, end);
     const selected = new Set(loc.callDates || []);
-    return `<div class="card">
-      <div class="section-title"><h2>Weekday Call Dates</h2><button class="btn" id="clearCallDates">Clear All</button></div>
+    return `${locumHeader('Weekday Call Dates','calls',loc)}<div class="rq-bar"><button class="btn" id="clearCallDates">Clear All</button></div>
       <div class="detail-box">Click weekday dates you are willing to cover. Weekend dates are managed separately.</div>
-      <div id="locumCallStrip" class="calendar-months" style="margin-top:14px">${monthKeys.map(monthKey => renderMonthCalendar(monthKey, (dateStr, day) => {
+      ${locumCalendarNav()}<div id="locumCallStrip" class="calendar-months">${monthKeys.map(monthKey => locumMonth(monthKey, (dateStr, day) => {
         const dow = new Date(dateStr+'T12:00:00').getDay();
         const weekday = ![0,6].includes(dow);
         const active = selected.has(dateStr);
         const cls = ['day-cell', weekday ? 'clickable' : 'disabled', active ? 'single-selected' : '', !weekday ? 'weekend-muted' : ''].join(' ').trim();
-        return `<button type="button" class="${cls}" data-loc-call="${dateStr}" ${weekday ? '' : 'disabled'}><span class="day-num">${day}</span></button>`;
+        return `<button type="button" class="${cls}" data-loc-call="${dateStr}" ${weekday ? '' : 'disabled'}><strong class="day-num">${day}</strong><span class="locum-tags"></span></button>`;
       })).join('')}</div>
-      <div class="inline-actions" style="margin-top:14px"><button class="btn primary" id="saveLocumCalls">Save Call Dates</button></div>
-    </div>`;
+      <div id="locumDateSelections"></div><div class="inline-actions" style="margin-top:14px"><button class="btn primary" id="saveLocumCalls">Save Call Dates</button></div>
+    </section>`;
   }
   function bindLocumCallEditor(locumId){
-    const selection = { singles:new Set((S().locums.find(l => l.id===locumId)?.callDates)||[]) };
-    function redraw(){ els('[data-loc-call]').forEach(btn => { const d = btn.dataset.locCall; btn.classList.toggle('single-selected', selection.singles.has(d)); }); }
-    els('[data-loc-call]').forEach(btn => btn.onclick = () => { const d=btn.dataset.locCall; if(selection.singles.has(d)) selection.singles.delete(d); else selection.singles.add(d); redraw(); });
-    redraw();
-    el('#clearCallDates').onclick = () => { selection.singles.clear(); redraw(); };
-    el('#saveLocumCalls').onclick = () => { window.AppState.saveLocum(locumId, { callDates:[...selection.singles].sort() });  renderLocum(); const tab=el('.side-nav button[data-tab="calls"]'); if(tab) tab.click(); };
+    const loc=S().locums.find(l=>l.id===locumId),selection=new Set(loc?.callDates||[]);
+    function redraw(){
+      els('[data-loc-call]').forEach(btn=>{const d=btn.dataset.locCall,on=!!d&&selection.has(d);btn.classList.toggle('single-selected',on);paintLocumCell(btn,on,locumTag('call','Call'))});
+      locumDateRows(loc,selection,'calls',d=>{selection.delete(d);redraw()});
+    }
+    els('[data-loc-call]').forEach(btn=>btn.onclick=()=>{const d=btn.dataset.locCall;if(!d||btn.disabled)return;if(selection.has(d))selection.delete(d);else selection.add(d);redraw()});
+    redraw();bindLocumView('calls','locumCallStrip');
+    el('#clearCallDates').onclick=()=>{selection.clear();redraw()};
+    el('#saveLocumCalls').onclick=()=>{window.AppState.saveLocum(locumId,{callDates:[...selection].sort()});renderLocum();const tab=el('.side-nav button[data-tab="calls"]');if(tab)tab.click()};
   }
   function renderLocumWeekendEditor(state, loc){
     const start = state.settings.scheduleStart || window.SchedulerEngine.iso(new Date());
     const end = state.settings.scheduleEnd || window.SchedulerEngine.iso(window.SchedulerEngine.addDays(window.SchedulerEngine.parseDate(start), 56));
     const monthKeys = monthKeysBetween(start, end);
     const selected = new Set(loc.weekendDates || []);
-    return `<div class="card">
-      <div class="section-title"><h2>Weekend Call Dates</h2><button class="btn" id="clearWeekendDates">Clear All</button></div>
+    return `${locumHeader('Weekend Call Dates','weekends',loc)}<div class="rq-bar"><button class="btn" id="clearWeekendDates">Clear All</button></div>
       <div class="detail-box">Click a Saturday or Sunday to select the entire weekend. The stored weekend date is the Saturday start date.</div>
-      <div id="locumWeekendStrip" class="calendar-months" style="margin-top:14px">${monthKeys.map(monthKey => renderMonthCalendar(monthKey, (dateStr, day) => {
+      ${locumCalendarNav()}<div id="locumWeekendStrip" class="calendar-months">${monthKeys.map(monthKey => locumMonth(monthKey, (dateStr, day) => {
         const dt = new Date(dateStr+'T12:00:00');
         const dow = dt.getDay();
         let sat = '';
@@ -3791,21 +3859,32 @@ function renderOverrides(state){
         const weekend = dow === 6 || dow === 0;
         const active = sat && selected.has(sat);
         const cls = ['day-cell', weekend ? 'clickable weekend' : 'disabled', active ? 'range-selected' : '', weekend ? '' : ''].join(' ').trim();
-        return `<button type="button" class="${cls}" data-loc-weekend="${sat}" ${weekend ? '' : 'disabled'}><span class="day-num">${day}</span>${dow===6?'<span class="day-note">Sat</span>':dow===0?'<span class="day-note">Sun</span>':''}</button>`;
+        return `<button type="button" class="${cls}" data-loc-weekend="${sat}" ${weekend ? '' : 'disabled'}><strong class="day-num">${day}</strong><span class="locum-tags"></span></button>`;
       })).join('')}</div>
-      <div class="inline-actions" style="margin-top:14px"><button class="btn primary" id="saveLocumWeekends">Save Weekend Dates</button></div>
-    </div>`;
+      <div id="locumDateSelections"></div><div class="inline-actions" style="margin-top:14px"><button class="btn primary" id="saveLocumWeekends">Save Weekend Dates</button></div>
+    </section>`;
   }
   function bindLocumWeekendEditor(locumId){
-    const selection = { singles:new Set((S().locums.find(l => l.id===locumId)?.weekendDates)||[]) };
-    function redraw(){ els('[data-loc-weekend]').forEach(btn => { const d = btn.dataset.locWeekend; if(!d) return; btn.classList.toggle('range-selected', selection.singles.has(d)); }); }
-    els('[data-loc-weekend]').forEach(btn => btn.onclick = () => { const d=btn.dataset.locWeekend; if(!d) return; if(selection.singles.has(d)) selection.singles.delete(d); else selection.singles.add(d); redraw(); });
-    redraw();
-    el('#clearWeekendDates').onclick = () => { selection.singles.clear(); redraw(); };
-    el('#saveLocumWeekends').onclick = () => { window.AppState.saveLocum(locumId, { weekendDates:[...selection.singles].sort() });  renderLocum(); const tab=el('.side-nav button[data-tab="weekends"]'); if(tab) tab.click(); };
+    const loc=S().locums.find(l=>l.id===locumId),selection=new Set(loc?.weekendDates||[]);
+    function redraw(){
+      els('[data-loc-weekend]').forEach(btn=>{const d=btn.dataset.locWeekend,on=!!d&&selection.has(d);btn.classList.toggle('range-selected',on);paintLocumCell(btn,on,locumTag('weekend','Weekend'))});
+      locumDateRows(loc,selection,'weekends',d=>{selection.delete(d);redraw()});
+    }
+    els('[data-loc-weekend]').forEach(btn=>btn.onclick=()=>{const d=btn.dataset.locWeekend;if(!d||btn.disabled)return;if(selection.has(d))selection.delete(d);else selection.add(d);redraw()});
+    redraw();bindLocumView('weekends','locumWeekendStrip');
+    el('#clearWeekendDates').onclick=()=>{selection.clear();redraw()};
+    el('#saveLocumWeekends').onclick=()=>{window.AppState.saveLocum(locumId,{weekendDates:[...selection].sort()});renderLocum();const tab=el('.side-nav button[data-tab="weekends"]');if(tab)tab.click()};
   }
-  function renderLocumSummaryPage(state, loc){
-    return `<div class="panel-grid"><div class="card"><div class="section-title"><h2>Weekly Coverage</h2></div><div class="list">${(loc.weeklyCoverage||[]).length ? loc.weeklyCoverage.map(w => `<div class="list-item"><strong>${safe(w.weekStart)}</strong><div class="small">${safe((w.services||[]).join(', '))}</div></div>`).join('') : '<div class="list-item">No weekly service coverage selected.</div>'}</div></div><div class="stack"><div class="card"><div class="section-title"><h2>Weekday Call Dates</h2></div><div class="small">${(loc.callDates||[]).join(', ') || 'None selected'}</div></div><div class="card"><div class="section-title"><h2>Weekend Dates</h2></div><div class="small">${(loc.weekendDates||[]).join(', ') || 'None selected'}</div></div></div></div>`;
+  function renderLocumSummaryPage(state,loc){
+    const rows=[...(loc.weeklyCoverage||[]).map(w=>({date:w.weekStart,type:'coverage',label:'Service coverage',services:w.services||[]})),...(loc.callDates||[]).map(date=>({date,type:'call',label:'Weekday call',services:[]})),...(loc.weekendDates||[]).map(date=>({date,type:'weekend',label:'Weekend call',services:[]}))].sort((a,b)=>a.date.localeCompare(b.date)||a.type.localeCompare(b.type));
+    let html='<section id="rq" class="card locum-rq"><div class="rq-bar"><h2>Availability Summary</h2></div><div class="rq-stats"><span class="locum-count">'+safe(loc.generalLocum?'General Locum':'Covering '+(loc.coveringPhysician||'Physician'))+'</span><span class="locum-count">'+(loc.weeklyCoverage||[]).length+' coverage week'+((loc.weeklyCoverage||[]).length===1?'':'s')+'</span><span class="locum-count">'+(loc.callDates||[]).length+' weekday call'+((loc.callDates||[]).length===1?'':'s')+'</span><span class="locum-count">'+(loc.weekendDates||[]).length+' weekend'+((loc.weekendDates||[]).length===1?'':'s')+'</span></div>';
+    let last='';
+    for(const r of rows){
+      const month=r.date.slice(0,7);
+      if(last!==month){last=month;html+='<h3>'+safe(monthLabel(month))+'</h3><div class="rq-row rq-head"><span>Date</span><span>Locum</span><span>Availability</span><span>Services</span></div>'}
+      html+='<div class="rq-row locum-summary-row"><span>'+safe(r.date)+'</span><strong>'+safe(loc.name)+'</strong>'+locumTag(r.type,r.label)+'<div class="locum-tags">'+r.services.map(k=>locumTag(k)).join('')+'</div></div>'
+    }
+    return html+(rows.length?'':'<p>No availability selected.</p>')+'</section>';
   }
 
   function renderMobile(){
