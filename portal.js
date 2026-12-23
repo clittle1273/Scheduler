@@ -44,11 +44,12 @@ const icon=k=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+paths[k]+'
 const tabs=['Home','Schedule','Call','Requests','Fairness'];let pid='';
 let canManage=false,email='',locked=false,signing=false
 const postLogin=(path,body)=>prhFetch(path,{method:'POST',headers:{'Content-Type':'application/json','X-PRH-Request':'submit'},body:JSON.stringify(body),signal:AbortSignal.timeout(20000)})
-function login(step=false,msg=''){
+function login(step=false,msg='',remember=false){
  locked=true;canManage=false;rq.lastPid='';rev++;pid='';ready=false;notice='';historyRows=[];weeks=[];months=[];dates=[];people=[];calls={};tab='Home';checked='';filter='schedule';doctor.textContent=''
  modal.close();modal.innerHTML='';$('footer').hidden=true
- view.innerHTML='<section class="signin"><div class="hero"><div class="eyebrow">PRH Internal Medicine</div><h2>'+(step?'Check your email':'Physician sign-in')+'</h2><p>'+(step?'Enter the numeric code from your latest PRH email.':'Use the email registered for your PRH schedule.')+'</p></div><form id="access" class="panel">'+(step?'<p id="dest"></p><label>Email code<input name="code" type="text" inputmode="numeric" required pattern="[0-9]{6,10}" maxlength="10" autocomplete="one-time-code"></label>':'<label>Email address<input required name="email" type="email" autocomplete="email" autocapitalize="none" spellcheck="false"></label>')+'<p id="problem" role="status" class="warn"></p><button class="primary wide" type="submit">'+(step?'Verify and sign in':'Email me a code')+'</button></form>'+(step?'<button class="link wide" id="back">Change email or request a new code</button>':'')+'</section>'
+ view.innerHTML='<section class="signin"><div class="hero"><div class="eyebrow">PRH Internal Medicine</div><h2>'+(step?'Check your email':'Physician sign-in')+'</h2><p>'+(step?'Enter the numeric code from your latest PRH email.':'Use the email registered for your PRH schedule.')+'</p></div><form id="access" class="panel">'+(step?'<p id="dest"></p><label>Email code<input name="code" type="text" inputmode="numeric" required pattern="[0-9]{6,10}" maxlength="10" autocomplete="one-time-code"></label>':'<label>Email address<input required name="email" type="email" autocomplete="email" autocapitalize="none" spellcheck="false"></label>')+'<label style="display:flex;align-items:center;gap:10px;margin:16px 0 4px;font-weight:600"><input name="remember" type="checkbox" style="width:20px;height:20px;margin:0;flex:none;accent-color:#007366">Remember me for 30 days</label><p class="hint" style="margin:4px 0">Personal devices only. This includes admin access if you have it.</p><p id="problem" role="status" class="warn"></p><button class="primary wide" type="submit">'+(step?'Verify and sign in':'Email me a code')+'</button></form>'+(step?'<button class="link wide" id="back">Change email or request a new code</button>':'')+'</section>'
  const form=$('#access'),problem=$('#problem'),button=form.querySelector('button')
+ form.elements.remember.checked=remember
  if(step){$('#dest').textContent=email;$('#back').onclick=()=>{if(!signing)login()}}
  else form.elements.email.value=email
  problem.textContent=msg
@@ -56,9 +57,9 @@ function login(step=false,msg=''){
   e.preventDefault();if(signing)return;signing=true;button.disabled=true;problem.textContent=step?'Verifying…':'Requesting a code…'
   try{
    if(!step)email=form.elements.email.value.trim().toLowerCase()
-   const r=await postLogin(step?'/verify':'/code',step?{email,code:form.elements.code.value.trim()}:{email})
+   const r=await postLogin(step?'/verify':'/code',step?{email,remember:form.elements.remember.checked,code:form.elements.code.value.trim()}:{email})
    if(!r.ok){problem.textContent=r.status===429?((await r.text())==='email_limit'?'No code was sent. The hourly email limit was reached. Try again in an hour.':'Too many attempts. Wait a few minutes before trying again.'):r.status===401?'Invalid or expired code. Check the latest email.':'Email sign-in unavailable. Please try again later.';return}
-   if(!step)return login(true)
+   if(!step)return login(true,'',form.elements.remember.checked)
    locked=false;failed=false;render();await sync()
   }catch{problem.textContent='Connection failed. Please try again.'}
   finally{signing=false;button.disabled=false}

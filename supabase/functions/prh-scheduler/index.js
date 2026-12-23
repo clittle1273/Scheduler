@@ -148,10 +148,12 @@ async function login(req,path){
  await call(null,'logout?scope=local',{},session.access_token).catch(()=>{})
  const token=secret()
  await rest('prh_sessions?expires=lt.'+enc(new Date().toISOString()),'DELETE')
- const created=await rest('prh_sessions','POST',{pid:m.pid,fingerprint:await fingerprint(token)})
+ const remember=data.remember===true
+ const expires=new Date(Date.now()+(remember?720:12)*3600000).toISOString()
+ const created=await rest('prh_sessions','POST',{pid:m.pid,fingerprint:await fingerprint(token),expires})
  const [current]=await rest('prh_members?select=added&pid=eq.'+m.pid)
  if(!created.length||current?.added!==m.added)return reply('',401)
- const res=json({pid:m.pid})
+ const res=json({pid:m.pid,remember,expires})
  res.headers.set('X-PRH-Session',token)
  return res
 }
