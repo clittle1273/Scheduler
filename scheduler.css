@@ -213,3 +213,5 @@ button[aria-label$=" month"]:disabled{opacity:.52;cursor:default}
 }
 
 .day-cell.outside-draft{cursor:default;pointer-events:none;background:#f5f7f9;color:#778692}
+
+.side-nav button[data-tab="access"]{--symbol:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgd2lkdGg9IjI0IiBoZWlnaHQ9IjI0IiBmaWxsPSJub25lIiBzdHJva2U9ImN1cnJlbnRDb2xvciIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxjaXJjbGUgY3g9IjgiIGN5PSI3IiByPSIzIi8+PHBhdGggZD0iTTIgMjB2LTJhNSA1IDAgMCAxIDUtNWgzIi8+PHBhdGggZD0iTTE2LjUgMTAuNSAyMiAxM3YzLjVjMCAzLTIuNiA0LjgtNS41IDYtMi45LTEuMi01LjUtMy01LjUtNlYxM3oiLz48cGF0aCBkPSJtMTQuNSAxNi41IDEuNSAxLjUgMi44LTMiLz48L3N2Zz4=")}

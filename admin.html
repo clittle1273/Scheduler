@@ -1,6 +1,6 @@
 <!doctype html>
 <html>
-<head><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-YlmZ10pFEd7vYh6N9MThSQ9FEgClAd+qg5jHbovuB2E=' 'sha256-R/XUanCGGO0IcIl20rzVVE5oQOiobyphkjooX84bRZU=' 'sha256-e9pEjeIgBUa760l9lnDmE9krWR9r2NpU7ygWMsjimqc=' 'sha256-QC3cex7Mlgfkpauj8xrtqUQoRHGCPli/0JaqbCmJdRQ='; connect-src https://sptnpbtwlowhurtqhnqv.supabase.co; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'"><script src="./client.js?v=20261223c"></script><script src="./access.js?v=1"></script>
+<head><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-YlmZ10pFEd7vYh6N9MThSQ9FEgClAd+qg5jHbovuB2E=' 'sha256-R/XUanCGGO0IcIl20rzVVE5oQOiobyphkjooX84bRZU=' 'sha256-e9pEjeIgBUa760l9lnDmE9krWR9r2NpU7ygWMsjimqc=' 'sha256-wYeRhC6OtcNAiwgqxNfXn1tTARlSTb25mMUrvF5bwTE='; connect-src https://sptnpbtwlowhurtqhnqv.supabase.co; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'"><script src="./client.js?v=20261223c"></script><script src="./access.js?v=1"></script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Admin Dashboard</title>
@@ -320,7 +320,7 @@ thead .service-Weekend{background:var(--svc-weekend)!important}
 #rq.locum-admin .locum-empty{padding:20px 12px;color:#516b80;background:#f5f8fa;border-radius:8px;text-align:center}
 </style>
 <script src="./supabase.js?v=prh-20261223b"></script>
-<link rel="stylesheet" href="./scheduler.css">
+<link rel="stylesheet" href="./scheduler.css?v=accessicon1">
 <style>.service-header .duty-icon{display:block;margin:0 auto 3px}.day-note .duty-icon{width:14px;height:14px;margin-right:3px}.agenda-duty .duty-icon{margin-right:3px}</style>
 <style>.fair-choice{display:flex;background:#edf3f7;border-radius:12px;padding:4px;gap:4px;width:min(100%,370px);box-sizing:border-box}.fair-choice button{flex:1;min-height:40px;border:none;border-radius:9px;background:transparent;color:#40576c;font:600 14px system-ui;padding:6px;cursor:pointer;justify-content:center}.fair-choice button[aria-pressed=true]{background:#164961;color:white}#periodDates{font-size:13px;color:#496172;margin:10px 0 16px}</style></head>
 <body data-page="admin">
@@ -3351,6 +3351,15 @@ function renderOverrides(state){
   const adminLocumFilters={person:'',type:''};
   function renderLocumCoverage(state){
     const locums=state.locums||[];
+    // Match the generator's complete Monday–Sunday scheduling weeks.
+    const start=el('#adminStart')?.value??state.settings?.scheduleStart;
+    const end=el('#adminEnd')?.value??state.settings?.scheduleEnd;
+    const validDate=d=>/^\d{4}-\d{2}-\d{2}$/.test(d||'')&&Number.isFinite(Date.parse(d));
+    const monday=d=>rqShift(d,-((new Date(d+'T12:00Z').getUTCDay()+6)%7));
+    const validRange=validDate(start)&&validDate(end)&&start<=end;
+    const from=validRange?monday(start):'',to=validRange?rqShift(monday(end),6):'';
+    const endDate=r=>r.type==='coverage'?rqShift(r.date,4):r.type==='weekend'?rqShift(r.date,1):r.date;
+    const inRange=r=>validRange&&validDate(r.date)&&r.date<=to&&endDate(r)>=from;
     const covering=l=>l.generalLocum?'General locum':'Covering '+(l.coveringPhysician||'Unassigned');
     const palette={coverage:['#006453','#dbf7ec'],call:['#6736a5','#f1eaff'],weekend:['#995000','#fff1d8']};
     const typeLabels={coverage:'Service coverage',call:'Weekday call',weekend:'Weekend call'};
@@ -3359,7 +3368,7 @@ function renderOverrides(state){
       ...(l.weeklyCoverage||[]).map(w=>({l,date:w.weekStart,type:'coverage',services:w.services||[]})),
       ...(l.callDates||[]).map(date=>({l,date,type:'call',services:[]})),
       ...(l.weekendDates||[]).map(date=>({l,date,type:'weekend',services:[]}))
-    ]).sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))||String(a.l.name||'').localeCompare(String(b.l.name||''))||a.type.localeCompare(b.type));
+    ]).filter(inRange).sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))||String(a.l.name||'').localeCompare(String(b.l.name||''))||a.type.localeCompare(b.type));
     if(!locums.some(l=>l.id===adminLocumFilters.person))adminLocumFilters.person='';
     const filtered=rows.filter(r=>(!adminLocumFilters.person||r.l.id===adminLocumFilters.person)&&(!adminLocumFilters.type||r.type===adminLocumFilters.type));
     const opts=(values,key)=>values.map(([v,label])=>'<option value="'+safe(v)+'"'+(adminLocumFilters[key]===v?' selected':'')+'>'+safe(label)+'</option>').join('');
@@ -3368,10 +3377,12 @@ function renderOverrides(state){
       const end=r.type==='coverage'?rqShift(r.date,4):r.type==='weekend'?rqShift(r.date,1):r.date;
       return '<span title="'+safe(r.date)+'">'+rqDate(r.date)+(end===r.date?'':' – '+rqDate(end)+(end.slice(0,4)!==r.date.slice(0,4)?', '+end.slice(0,4):''))+'</span>';
     };
+    const counts=(l,type)=>rows.filter(r=>r.l.id===l.id&&r.type===type).length;
     let html=`<section id="rq" class="card locum-admin">
       <div class="rq-bar"><h2>Locum availability</h2><a class="btn primary locum-edit" href="./locum.html?v=locum2">Edit locum availability</a></div>
+      <p class="small locum-note">${validRange?'Schedule period: '+safe(from)+' – '+safe(to)+'. Change Start and End above to view a different period.':'Choose valid Start and End dates above.'}</p>
       <div class="locum-table-wrap"><table class="locum-roster"><thead><tr><th scope="col">Locum</th><th scope="col">Coverage type</th><th scope="col">Service weeks</th><th scope="col">Weekday calls</th><th scope="col">Weekends</th></tr></thead><tbody>
-      ${locums.map(l=>`<tr><td><strong>${safe(l.name)}</strong>${l.initials?'<span class="locum-initials">'+safe(l.initials)+'</span>':''}</td><td>${safe(covering(l))}</td><td>${(l.weeklyCoverage||[]).length}</td><td>${(l.callDates||[]).length}</td><td>${(l.weekendDates||[]).length}</td></tr>`).join('')||'<tr><td colspan="5">No locums on the roster.</td></tr>'}
+      ${locums.map(l=>`<tr><td><strong>${safe(l.name)}</strong>${l.initials?'<span class="locum-initials">'+safe(l.initials)+'</span>':''}</td><td>${safe(covering(l))}</td><td>${counts(l,'coverage')}</td><td>${counts(l,'call')}</td><td>${counts(l,'weekend')}</td></tr>`).join('')||'<tr><td colspan="5">No locums on the roster.</td></tr>'}
       </tbody></table></div>
       <div class="rq-bar locum-availability-bar"><h3>Availability by date</h3><div class="rq-filters"><select id="locumAdminPerson" aria-label="Filter by locum">${opts([['','All locums'],...locums.map(l=>[l.id,l.name])],'person')}</select><select id="locumAdminType" aria-label="Filter availability type">${opts([['','All availability'],...Object.entries(typeLabels)],'type')}</select></div></div>
       <div class="small locum-note">${filtered.length} availability entries · Not confirmed assignments</div>`;
@@ -3387,7 +3398,7 @@ function renderOverrides(state){
       html+=`<tr class="locum-admin-row"><td>${dateLabel(r)}</td><td><strong>${safe(r.l.name)}</strong></td><td>${tag(r.type)}</td><td><div class="locum-service-tags">${r.services.length?r.services.map(v=>servicePill(v)).join(''):r.type==='coverage'?'None':'—'}</div></td></tr>`;
     }
     if(group!==null)html+='</tbody></table></div>';
-    else html+='<div class="locum-empty">No availability entered'+(adminLocumFilters.person||adminLocumFilters.type?' for this filter':' yet')+'.</div>';
+    else html+='<div class="locum-empty">'+(validRange?'No availability entered for this schedule period'+(adminLocumFilters.person||adminLocumFilters.type?' and filter':'')+'.':'Choose a valid schedule period.')+'</div>';
     return html+'</section>';
   }
   function bindLocumCoverage(){
@@ -3472,6 +3483,9 @@ function renderOverrides(state){
   }
 
   function bindAdminTopActions(redraw){
+    for(const id of ['adminStart','adminEnd']) el('#'+id).addEventListener('change',()=>{
+      if(el('.side-nav button.active')?.dataset.tab==='locums') redraw('locums');
+    });
     el('#generateBtn').onclick = () => {
       const start = el('#adminStart').value, end = el('#adminEnd').value;
       if(!start || !end || start > end) return alert('Choose a valid start and end date.');
