@@ -317,7 +317,68 @@ thead .service-header{color:#fff!important}
 }
 </style>
 <style>.service-header .duty-icon{display:block;margin:0 auto 3px}.day-note .duty-icon{width:14px;height:14px;margin-right:3px}.agenda-duty .duty-icon{margin-right:3px}</style>
-</head>
+<style>.main-panel:has(#rq) #summaryBar{display:none}
+#rq{padding:22px;color:#193247;container-type:inline-size}
+#rq h2{margin:0;font-size:23px;letter-spacing:-.5px}
+#rq h3{margin:24px 0 9px;color:#1d4057;font-size:17px}
+#rq .rq-bar,#rq .rq-group,#rq .rq-stats,#rq .rq-filters{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#rq .rq-bar{justify-content:space-between;margin-bottom:16px}
+#rq button,#rq select{border:1px solid #d3dfe7;background:#fff;color:#334e63;cursor:pointer;font:600 13px system-ui;border-radius:8px;padding:8px 12px;width:auto;height:auto;box-shadow:none;min-width:0}
+#rq button:hover{border-color:#158077;background:#eef9f7}
+#rq button[aria-pressed=true]{background:#164961;border-color:#164961;color:white}
+#rq .rq-group{background:#eff4f6;border-radius:10px;padding:3px;gap:2px}
+#rq .rq-group button:not([aria-pressed=true]){background:transparent;border-color:transparent}
+#rq .rq-stats{margin:8px 0 18px}
+#rq .rq-stats button{border-radius:22px}
+#rq .rq-stats button[data-value=away]:not([aria-pressed=true]){background:#fff8eb;color:#8b4d05;border-color:#efdfc0}
+#rq .rq-stats button[data-value=clashes]:not([aria-pressed=true]){background:#fff2f2;color:#a02d40;border-color:#efd3d8}
+#rq .rq-row{display:grid;grid-template-columns:minmax(105px,1.4fr) 1fr 1.4fr 1fr 92px;align-items:center;gap:5px 10px;padding:10px 12px;border-bottom:1px solid #e5edf2;font-size:14px}
+#rq .rq-head{color:#516b80;background:#f1f6f9;font-size:12px;font-weight:650;border-radius:7px}
+#rq .rq-tag{justify-self:start;padding:5px 10px;border-radius:6px;font-size:13px;font-weight:650;overflow-wrap:anywhere}
+#rq .rq-row small{grid-column:1/-1;color:#8a4b00;font-size:13px;line-height:1.5}
+#rq .rq-row .rq-alert{color:#a02d40}
+#rq .rq-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;background:#eef3f6;padding:3px;border-radius:10px;margin-bottom:12px}
+#rq .rq-grid b{text-align:center;font-size:12px;padding:6px 0}
+#rq .rq-grid button{min-height:78px;display:flex;flex-direction:column;align-items:stretch;gap:3px;padding:6px;text-align:left;white-space:normal;border-color:transparent;border-radius:5px}
+#rq .rq-grid button:hover{border-color:#167468}
+#rq .rq-grid .rq-tag{padding:3px;font-size:12px}
+@container(max-width:650px){
+#rq .rq-head{display:none}
+#rq .rq-row:not(.rq-head){grid-template-columns:1fr 50px 1fr;padding:10px 0}
+#rq .rq-status{grid-column:1/3}
+#rq .rq-grid button{padding:2px}
+#rq .rq-grid .rq-tag{font-size:10px}
+}
+@media(max-width:700px){
+#rq{padding:12px;min-width:0;width:100%;box-sizing:border-box}
+#rq .rq-bar{gap:8px;margin-bottom:12px}
+#rq h2{font-size:18px;letter-spacing:-.5px}
+#rq h3{margin:18px 0 5px;font-size:16px}
+#rq button,#rq select{padding:7px 8px;font-size:12px;min-height:36px}
+#rq .rq-filters{display:flex;width:100%;gap:6px}
+#rq .rq-filters select{flex:1;min-width:0;max-width:100%;background:#fff}
+#rq .rq-stats{gap:5px;margin:10px 0 12px}
+#rq .rq-stats button{font-size:11px;min-height:32px;padding:5px 8px}
+#rq .rq-row:not(.rq-head){grid-template-columns:minmax(0,1fr) 34px 106px;gap:6px 9px;align-items:center;font-size:13px}
+#rq .rq-row strong{font-size:14px}
+#rq .rq-row .rq-tag{font-size:12px;padding:5px 8px}
+#rq .rq-row button{justify-self:end;min-width:76px}
+#rq .rq-row small{font-size:12px}
+#rq .rq-grid{gap:2px;padding:2px}
+#rq .rq-grid button{padding:2px;min-height:58px;overflow-wrap:anywhere}
+#rq .rq-grid .rq-tag{font-size:10px;line-height:1.25;padding:3px 1px;text-align:center}
+#rq .rq-grid b{font-size:10px}
+.page-shell:has(#rq) .topbar{flex-wrap:wrap}
+.page-shell:has(#rq) #topActions,.page-shell:has(#rq) .top-inputs{width:100%;min-width:0;max-width:100%}
+.page-shell:has(#rq) .top-inputs>*{min-width:0;max-width:100%}
+.mobile-shell:has(#rq){padding:10px;margin:0 auto}
+}
+@media(max-width:370px){
+#rq .rq-group button{font-size:11px;padding:5px}
+#rq .rq-row:not(.rq-head){gap:5px}
+#rq .rq-row .rq-tag{font-size:11px}
+}
+</style></head>
 <body data-page="physician">
 <script>window.PAGE_TYPE='physician';</script>
 <script>
@@ -2836,7 +2897,7 @@ function chipForOwner(state, ownerId, kind=''){
     const state = S();
     const storedPhysicianId = window.AppPrefs.get('schedPhysicianSelected') || '';
     const currentId = state.physicians.some(p => p.id === storedPhysicianId) ? storedPhysicianId : '';
-    const tabs = [['myschedule','My Schedule'],['schedule','Published Schedule'],['calls','Night Call'],['request','Submit Request'],['history','Request History'],['yearlyfairness','Fairness']].map((x,i)=>({key:x[0],label:x[1],active:i===0}));
+    const tabs = [['myschedule','My Schedule'],['schedule','Published Schedule'],['calls','Night Call'],['request','Submit Request'],['history','Call Requests'],['yearlyfairness','Fairness']].map((x,i)=>({key:x[0],label:x[1],active:i===0}));
     getPortalBase('Physician Portal','View published schedules and submit requests',tabs,null);
     const inspector = document.querySelector('.inspector'); if(inspector) inspector.remove();
     const shell = document.querySelector('.page-shell'); if(shell) shell.style.gridTemplateColumns = '240px minmax(0,1fr)';
@@ -2898,12 +2959,8 @@ function chipForOwner(state, ownerId, kind=''){
         el('#mainContent').innerHTML = renderPhysicianRequestForm(fresh,pid);
         bindPhysicianRequestForm(pid);
       } else if(active==='history'){
-        el('#mainContent').innerHTML = renderPhysicianHistory(fresh,pid);
-        els('[data-cancel-request]').forEach(btn => btn.addEventListener('click', () => {
-          window.AppState.removeRequest(btn.dataset.cancelRequest);
-          window.AppPrefs.set('physActiveTab', 'history');
-          renderPhysician();
-        }));
+        el('#mainContent').innerHTML=renderPersonalRequests(fresh,pid);
+        bindPersonalRequests(pid);
       } else if(active==='yearlyfairness'){
         el('#mainContent').innerHTML = renderTotalFairness(fresh);
         bindFairnessRangeControls('phys', () => draw());
@@ -3280,9 +3337,135 @@ function renderPhysicianSchedule(state,pid){
       </div>
     </div>`;
   }
-  function renderPhysicianHistory(state,pid){
-    const mine = (state.requests||[]).filter(r => r.personId===pid).sort((a,b)=>b.startDate.localeCompare(a.startDate));
-    return `<div class="card"><div class="section-title"><h2>Request History</h2></div><div class="list">${mine.length ? mine.map(r => `<div class="list-item"><strong>${safe(requestLabel(r.type))}</strong><div class="small">${safe(r.startDate)} to ${safe(r.endDate)}</div><div style="margin-top:6px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">${badge(r.status || 'approved', r.status==='approved'?'good':r.status==='denied'?'bad':'warn')}<button class="btn warn" data-cancel-request="${r.id}">Cancel Request</button></div></div>`).join('') : '<div class="list-item">No requests submitted yet.</div>'}</div></div>`;
+  const rq = {scope:'Upcoming', person:'', type:'', flag:'', calendar:false, month:'', day:''};
+  const rqTypes = {
+    vacation:['Vacation','#a52947','#ffedf1','Away'],
+    no_call:['No call','#6736a5','#f1eaff','No call'],
+    no_night_call:['No night call','#6736a5','#f1eaff','No night'],
+    weekends_off:['Weekends off','#415776','#e6eef9','Wknd off'],
+    no_icu_week:['No ICU','#995000','#fff1d8','No ICU'],
+    no_gim_week:['No GIM','#8f451e','#fce9de','No GIM'],
+    nephro_week_request:['Nephrology','#006453','#dbf7ec','Neph'],
+    resp_week_request:['Respirology','#115795','#e2f2ff','Resp']
+  };
+  function rqShift(d,n){
+    return new Date(Date.parse(d)+n*86400000).toISOString().slice(0,10);
+  }
+  function rqDate(d,month=false){
+    return new Date(d+'T12:00Z').toLocaleDateString('en-US',month?{month:'long',year:'numeric',timeZone:'UTC'}:{month:'short',day:'numeric',timeZone:'UTC'});
+  }
+  function rqConflicts(state,rows){
+    const published = state.publishedArchives?.length ? state.publishedArchives :
+      [{weeks:state.publishedWeeks,nightAssignments:state.publishedNightManual}];
+    const vacations=rows.filter(r=>r.type==='vacation'&&r.status!=='denied');
+    for(const r of rows){
+      r.away=[]; r.clashes=[];
+      if(r.status==='denied')continue;
+      const hits=(a,b=a)=>a<=r.b&&b>=r.a;
+      if(r.type==='vacation')for(const v of vacations){
+        if(v.personId!==r.personId&&hits(v.a,v.b)){
+          const from=v.a>r.a?v.a:r.a,to=v.b<r.b?v.b:r.b;
+          r.away.push(v.personId+' · '+rqDate(from)+(from===to?'':' – '+rqDate(to)));
+        }
+      }
+      const call=['no_call','no_night_call','vacation'].includes(r.type);
+      for(const archive of published){
+        for(const w of archive.weeks||[]){
+          if(!w.weekStart)continue;
+          const sat=w.weekendStart||rqShift(w.weekStart,5);
+          if((call||r.type==='weekends_off')&&w.weekendOwner===r.personId&&hits(sat,w.weekendEnd||rqShift(sat,1)))
+            r.clashes.push('Weekend · '+rqDate(sat)+' – '+rqDate(w.weekendEnd||rqShift(sat,1)));
+          if(!hits(w.weekStart,w.weekEnd||rqShift(w.weekStart,4)))continue;
+          for(const [k,id] of Object.entries(w.services||{})){
+            if(id===r.personId&&(r.type==='vacation'||r.type==='no_'+k.toLowerCase()+'_week'))
+              r.clashes.push(k+' · '+rqDate(w.weekStart));
+          }
+          const want={nephro_week_request:'Nephro',resp_week_request:'Resp'}[r.type];
+          if(want&&w.services?.[want]!==r.personId)r.clashes.push(want+' requested · '+rqDate(w.weekStart)+' · '+(w.services?.[want]||'unfilled'));
+        }
+        for(const n of archive.nightAssignments||[]){
+          if(n.owner!==r.personId||!hits(n.date))continue;
+          const dow=new Date(n.date).getUTCDay(),weekend=dow===0||dow===6;
+          if(weekend&&archive.weeks?.some(w=>w.weekendOwner===n.owner&&n.date>=(w.weekendStart||rqShift(w.weekStart,5))&&n.date<=(w.weekendEnd||rqShift(w.weekStart,6))))continue;
+          if(call||weekend&&r.type==='weekends_off')r.clashes.push((weekend?'Weekend':'Night call')+' · '+rqDate(n.date));
+        }
+      }
+    }
+  }
+  function renderPersonalRequests(state,pid){
+    const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Vancouver'}).format(new Date());
+    const archive=selectedArchiveForYear(state,selectedPortalYear(state));
+    const start=archive?.start,end=archive?.end;
+    if(rq.lastPid!==pid)Object.assign(rq,{lastPid:pid,type:'',flag:'',month:'',day:'',scope:'Upcoming'});
+    const all=(state.requests||[]).filter(r=>r.startDate&&r.personId===pid).map(r=>({...r,a:r.startDate,b:r.endDate||r.startDate}));
+    rqConflicts(state,all);
+    const period=rq.scope==='Schedule period', past=rq.scope==='Past';
+    const inScope=all.filter(r=>period?start&&end&&r.a<=end&&r.b>=start:past?r.b<today:r.b>=today);
+    const base=inScope.filter(r=>(!rq.person||r.personId===rq.person)&&(!rq.type||r.type===rq.type));
+    const rows=base.filter(r=>!rq.flag||r[rq.flag].length).sort((a,b)=>(past?-1:1)*a.a.localeCompare(b.a)||a.personId.localeCompare(b.personId));
+    const meta=t=>Object.hasOwn(rqTypes,t)?rqTypes[t]:[t,'#344459','#eef2f5',t];
+    const pill=(r,mini=false)=>{
+      const [label,ink,bg,short]=meta(r.type);
+      return `<span class="rq-tag" style="color:${ink};background:${bg}">${mini?safe(r.personId)+' · '+safe(short):safe(label)}</span>`;
+    };
+    const button=(k,v,title,active=false)=>`<button type="button" data-rq="${k}" data-value="${safe(v)}" aria-pressed="${active}">${safe(title)}</button>`;
+    const select=(k,label,values)=>`<select data-filter="${k}" aria-label="${label}"><option value="">${label}</option>${values.map(v=>`<option value="${safe(v)}" ${v===rq[k]?'selected':''}>${safe(k==='type'?meta(v)[0]:v)}</option>`).join('')}</select>`;
+    const types=[...new Set([...allRequestTypes(),...all.map(r=>r.type)])];
+    let html=`<section id="rq" class="card"><div class="rq-bar"><h2>Call Requests · ${safe(pid)}</h2><div class="rq-group">${button('view','list','List',!rq.calendar)}${button('view','calendar','Calendar',rq.calendar)}</div></div>
+    <div class="rq-bar"><div class="rq-group">${['Upcoming','Schedule period','Past'].map(v=>button('scope',v,v,rq.scope===v)).join('')}</div>
+    <div class="rq-filters">${select('type','All request types',types)}</div></div>
+    ${period?'<p>'+ (start&&end?safe(start)+' – '+safe(end):'Select a published schedule above.')+'</p>':''}
+    <div class="rq-stats">${button('flag','',base.length+' '+(period?'in period':rq.scope.toLowerCase()),!rq.flag)}${button('flag','clashes',base.filter(r=>r.clashes.length).length+' published conflicts',rq.flag==='clashes')}</div>`;
+    let shown=rows;
+    if(rq.calendar){
+      if(!rq.month)rq.month=(rows.length?(past?rows[0].b:period&&rows[0].a<start?start:rows[0].a<today&&!period?today:rows[0].a):period&&start?start:today).slice(0,7);
+      const first=rq.month+'-01',offset=(new Date(first).getUTCDay()+6)%7;
+      const next=rqShift(first,32).slice(0,7),prev=rqShift(first,-1).slice(0,7);
+      const count=new Date(rqShift(next+'-01',-1)).getUTCDate();
+      html+=`<div class="rq-bar">${button('month',prev,'‹ Previous')}<strong>${rqDate(first,true)}</strong>${button('month',next,'Next ›')}</div><div class="rq-grid">${['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d=>'<b>'+d+'</b>').join('')}`;
+      for(let i=0;i<offset;i++)html+='<div></div>';
+      for(let i=0;i<count;i++){
+        const d=rqShift(first,i),items=rows.filter(r=>r.a<=d&&r.b>=d&&r.status!=='denied');
+        html+=`<button data-rq="day" data-value="${d}" aria-pressed="${rq.day===d}"><strong>${i+1}</strong>${items.map(r=>pill(r,true)).join('')}</button>`;
+      }
+      html+='</div><div class="rq-bar"><small>Calendar shows active requests. Select a day for details.</small>'+ (rq.day?button('day','','Show month'):'')+'</div>';
+      shown=rows.filter(r=>rq.day?r.a<=rq.day&&r.b>=rq.day:r.a<next+'-01'&&r.b>=first);
+    }
+    let group='';
+    for(const r of shown){
+      const month=r.a.slice(0,7), denied=r.status==='denied';
+      if(group!==month){
+        group=month;
+        html+=`<h3>${rqDate(r.a,true)}</h3><div class="rq-row rq-head"><span>Dates</span><span>Physician</span><span>Request</span><span>Status</span><span>Action</span></div>`;
+      }
+      const dates=rqDate(r.a)+(r.a===r.b?'':' – '+rqDate(r.b)+(r.a.slice(0,4)!==r.b.slice(0,4)?', '+r.b.slice(0,4):''));
+      html+=`<div class="rq-row"><span>${dates}</span><strong>${safe(r.personId)}</strong>${pill(r)}<span class="rq-status" style="color:${denied?'#924036':'#126453'}">${denied?'Rejected':r.status==='pending'?'Pending':'Approved'}</span>
+      <button type="button" data-cancel-request="${safe(r.id)}">Cancel</button>
+      ${r.away.length?'<small>Vacation overlap with '+safe(r.away.join(' • '))+'</small>':''}
+      ${r.clashes.length?'<small class="rq-alert">Published conflict · '+safe(r.clashes.join(' • '))+'</small>':''}</div>`;
+    }
+    return html+(shown.length?'':'<p>No requests match this view.</p>')+'</section>';
+  }
+  function bindPersonalRequests(pid){
+    const refresh=()=>{
+      el('#rq').outerHTML=renderPersonalRequests(S(),pid);
+      bindPersonalRequests(pid);
+    };
+    els('#rq [data-filter]').forEach(x=>x.onchange=()=>{rq[x.dataset.filter]=x.value;rq.day=rq.month='';refresh()});
+    els('#rq [data-rq]').forEach(x=>x.onclick=()=>{
+      const k=x.dataset.rq,v=x.dataset.value;
+      if(k==='view')rq.calendar=v==='calendar';
+      else if(k==='day')rq.day=rq.day===v?'':v;
+      else {rq[k]=v;rq.day='';if(k!=='month')rq.month='';if(k==='scope')rq.flag=''}
+      refresh();
+    });
+    els('#rq [data-cancel-request]').forEach(btn=>btn.onclick=()=>{
+      const req=S().requests.find(r=>String(r.id)===btn.dataset.cancelRequest&&r.personId===pid);
+      if(!req||!confirm('Cancel this request?'))return;
+      window.AppState.removeRequest(req.id);
+      window.AppPrefs.set('physActiveTab','history');
+      renderPhysician();
+    });
   }
   function renderPhysicianInspector(state,pid){
     const p = physicianMap(state)[pid];
