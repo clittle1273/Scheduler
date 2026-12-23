@@ -171,6 +171,45 @@ async function roster(data){
  }
  return json({results:await rest('prh_members?select=pid,email,added&pid=neq.CL&order=pid'),ids:ids.filter(id=>!isAdmin(id))})
 }
+const locumServices=['ICU','GIM','CAR1','CAR2','Resp','Nephro','OP1','OP2','OP3']
+const locumFields=['id','generalLocum','coveringPhysician','weeklyCoverage','callDates','weekendDates']
+const availability=l=>Object.fromEntries(locumFields.map(k=>[k,l[k]]))
+const dow=d=>new Date(d+'T12:00Z').getUTCDay()
+function validAvailability(l,physicians){
+ if(!l||Object.keys(l).sort().join(',')!==[...locumFields].sort().join(','))return false
+ if(typeof l.generalLocum!=='boolean'||typeof l.coveringPhysician!=='string'||(l.generalLocum?l.coveringPhysician!=='':!physicians.some(p=>p.id===l.coveringPhysician)))return false
+ const dates=(a,f)=>Array.isArray(a)&&a.length<=2000&&a.every(d=>valid(d)&&f(dow(d)))&&new Set(a).size===a.length
+ return dates(l.callDates,d=>d>=1&&d<=5)&&dates(l.weekendDates,d=>d===6)&&Array.isArray(l.weeklyCoverage)&&l.weeklyCoverage.length<=1000&&new Set(l.weeklyCoverage.map(w=>w?.weekStart)).size===l.weeklyCoverage.length&&l.weeklyCoverage.every(w=>w&&Object.keys(w).sort().join(',')==='services,weekStart'&&valid(w.weekStart)&&dow(w.weekStart)===1&&Array.isArray(w.services)&&w.services.length>0&&new Set(w.services).size===w.services.length&&w.services.every(s=>locumServices.includes(s)))
+}
+async function locumState(req,pid){
+ const current=await fetch(endpoint+'&select=state,updated_at',{headers,redirect:'error'})
+ if(!current.ok)throw Error()
+ const [{state,updated_at:version}]=await current.json()
+ if(!Array.isArray(state?.locums)||!Array.isArray(state?.physicians)||!Number.isFinite(Date.parse(version)))throw Error()
+ if(req.method==='GET'){
+  return json([{updated_at:version,admin:isAdmin(pid),state:{
+   locums:state.locums.map(l=>({...availability(l),name:String(l.name||l.id)})),
+   physicians:state.physicians.map(p=>({id:p.id,name:String(p.name||p.id)})),
+   settings:{scheduleStart:state.settings?.scheduleStart,scheduleEnd:state.settings?.scheduleEnd}
+  }}])
+ }
+ const data=await req.json().catch(()=>null)
+ if(!data||Object.keys(data).sort().join(',')!=='locums,version'||!Array.isArray(data.locums)||data.locums.length===0||data.locums.length>state.locums.length)return reply('',400)
+ if(data.version!==version)return reply('changed',409)
+ const seen=new Set()
+ for(const l of data.locums){
+  const previous=state.locums.find(p=>p.id===l?.id)
+  if(!previous||seen.has(l.id)||!validAvailability(l,state.physicians))return reply('',400)
+  seen.add(l.id)
+  Object.assign(previous,availability(l))
+ }
+ const updated_at=new Date(Math.max(Date.now(),Date.parse(version)+1)).toISOString()
+ const r=await fetch(endpoint+'&select=updated_at&updated_at=eq.'+encodeURIComponent(version),{method:'PATCH',redirect:'error',headers:{...headers,'Content-Type':'application/json',Prefer:'return=representation'},body:JSON.stringify({state,updated_at})})
+ if(!r.ok)throw Error()
+ const rows=await r.json()
+ return rows.length===1?json(rows):reply('changed',409)
+}
+
 async function route(req){
  const path=new URL(req.url).pathname.replace(/^\/(?:functions\/v1\/)?prh-scheduler(?=\/)/,'')
  const key=path.match(/^\/feed\/([a-f0-9]{64})\.ics$/)?.[1]
@@ -190,6 +229,7 @@ async function route(req){
  const [session]=await rest(q+'&select=pid&expires=gt.'+enc(new Date().toISOString()))
  const pid=session?.pid
  if(!ids.includes(pid))return reply('',401)
+ if(path==='/locum-state')return locumState(req,pid)
  if(path==='/admin-state')return isAdmin(pid)?dashboard(req):reply('',403)
  if(post&&path==='/members')return isAdmin(pid)?roster(await req.json()):reply('',403)
  if(!post&&path==='/calendar'){

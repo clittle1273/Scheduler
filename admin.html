@@ -1,6 +1,6 @@
 <!doctype html>
 <html>
-<head><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-YlmZ10pFEd7vYh6N9MThSQ9FEgClAd+qg5jHbovuB2E=' 'sha256-R/XUanCGGO0IcIl20rzVVE5oQOiobyphkjooX84bRZU=' 'sha256-e9pEjeIgBUa760l9lnDmE9krWR9r2NpU7ygWMsjimqc=' 'sha256-xajNQivyTIfUmVQ+FVpVkDerPqkc6GpCRNRJUa7LMmY='; connect-src https://sptnpbtwlowhurtqhnqv.supabase.co; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'"><script src="./client.js?v=20261223c"></script>
+<head><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-YlmZ10pFEd7vYh6N9MThSQ9FEgClAd+qg5jHbovuB2E=' 'sha256-R/XUanCGGO0IcIl20rzVVE5oQOiobyphkjooX84bRZU=' 'sha256-e9pEjeIgBUa760l9lnDmE9krWR9r2NpU7ygWMsjimqc=' 'sha256-Vv4z2rlYOevddU+VKrTKqULkNYDK/2JKVXw2EPmQ3Hw='; connect-src https://sptnpbtwlowhurtqhnqv.supabase.co; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'"><script src="./client.js?v=20261223c"></script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Admin Dashboard</title>
@@ -2651,7 +2651,7 @@ function chipForOwner(state, ownerId, kind=''){
         if(inspector) inspector.innerHTML = '';
         bindOverrides();
       } else if(active.key === 'locums'){
-        main.innerHTML = '<a class="btn" href="./locum.html?v=2">Edit locum availability</a>'+renderLocumCoverage(st);
+        main.innerHTML = '<a class="btn" href="./locum.html?v=locum1">Edit locum availability</a>'+renderLocumCoverage(st);
         if(inspector) inspector.innerHTML = '';
       } else if(active.key === 'publish'){
         main.innerHTML = renderPublishReview(st, summary);

@@ -37,7 +37,7 @@
 
   function configured(){return true}
   function headers(){return {'Content-Type':'application/json','X-PRH-Request':'submit'}}
-  function rowUrl(){return '/admin-state'}
+  function rowUrl(){return document.body?.dataset?.page==='locum'?'/locum-state':'/admin-state'}
   function safeJsonParse(raw){
     if(!raw) return null;
     try{ return JSON.parse(raw); }catch(err){ return null; }
@@ -71,6 +71,7 @@
     const row = await fetchRow();
     if(!row?.state || !row.updated_at) return false;
     bootState = row.state || {};
+    window.PRHLocumAdmin = row.admin === true;
     lastSeenUpdatedAt = row.updated_at || null;
     return true;
   }
@@ -90,6 +91,7 @@
       box.style.cssText = 'position:fixed;bottom:0;left:0;right:0;z-index:99999;padding:12px;background:#822;color:white';
       document.body.appendChild(box);
     }
+    box.style.background = message==='Locum availability saved.'?'#007366':'#822';
     box.textContent = message;
   }
 
@@ -98,7 +100,7 @@
     const state = typeof payload === 'string' ? safeJsonParse(payload) : payload;
     if(!state || typeof state !== 'object') return false;
     const response = await prhFetch(rowUrl(),{
-      method:'POST',headers:headers(),body:JSON.stringify({state,version:lastSeenUpdatedAt})
+      method:'POST',headers:headers(),body:JSON.stringify(rowUrl()==='/locum-state'?{locums:state.locums.map(l=>Object.fromEntries(['id','generalLocum','coveringPhysician','weeklyCoverage','callDates','weekendDates'].map(k=>[k,l[k]]))),version:lastSeenUpdatedAt}:{state,version:lastSeenUpdatedAt})
     });
     if(!response.ok) return false;
     const rows = await response.json();
@@ -117,7 +119,7 @@
     if(inflightPush === task) inflightPush = null;
     if(token === revision){
       unsaved = !saved;
-      status(saved ? '' : 'Save failed. Your session may have expired or someone else saved changes. Copy edits before reloading and signing in again.');
+      status(saved ? (rowUrl()==='/locum-state'?'Locum availability saved.':'') : 'Save failed. Your session may have expired or someone else saved changes. Copy edits before reloading and signing in again.');
     }
     return saved;
   }

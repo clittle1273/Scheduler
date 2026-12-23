@@ -39,9 +39,9 @@ async function manage(container){
 }
 'use strict';
 const $=q=>document.querySelector(q), view=$('#view'), modal=$('#modal'),doctor=$('#doctor');
-const paths={Access:'M3 21v-2a6 6 0 0 1 12 0v2M9 3a4 4 0 1 0 .01 0M16 11l2 2 4-5',Home:'M3 10L12 3L21 10V21H15V14H9V21H3Z',Schedule:'M3 5H21V21H3ZM3 10H21M8 3V7M16 3V7M8 15H10M14 15H16',Call:'M21 14A9 9 0 0 1 10 3A9 9 0 1 0 21 14Z',Requests:'M7 5H4V22H20V5H17M8 3H16V7H8ZM8 13H16M8 17H13',Fairness:'M4 20V12M12 20V4M20 20V8',sun:'M12 7a5 5 0 1 0 .01 0M12 2V4M12 20V22M2 12H4M20 12H22M5 5L6 6M18 18L19 19M5 19L6 18M18 6L19 5',next:'M9 5L16 12L9 19',prev:'M15 5L8 12L15 19',export:'M12 2V15M7 10L12 15L17 10M4 15V21H20V15',service:'M10 3H14V10H21V14H14V21H10V14H3V10H10Z',plus:'M12 4V20M4 12H20'};
+const paths={Locum:'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M19 8v6M16 11h6',Access:'M3 21v-2a6 6 0 0 1 12 0v2M9 3a4 4 0 1 0 .01 0M16 11l2 2 4-5',Home:'M3 10L12 3L21 10V21H15V14H9V21H3Z',Schedule:'M3 5H21V21H3ZM3 10H21M8 3V7M16 3V7M8 15H10M14 15H16',Call:'M21 14A9 9 0 0 1 10 3A9 9 0 1 0 21 14Z',Requests:'M7 5H4V22H20V5H17M8 3H16V7H8ZM8 13H16M8 17H13',Fairness:'M4 20V12M12 20V4M20 20V8',sun:'M12 7a5 5 0 1 0 .01 0M12 2V4M12 20V22M2 12H4M20 12H22M5 5L6 6M18 18L19 19M5 19L6 18M18 6L19 5',next:'M9 5L16 12L9 19',prev:'M15 5L8 12L15 19',export:'M12 2V15M7 10L12 15L17 10M4 15V21H20V15',service:'M10 3H14V10H21V14H14V21H10V14H3V10H10Z',plus:'M12 4V20M4 12H20'};
 const icon=k=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+paths[k]+'"/></svg>';
-const tabs=['Home','Schedule','Call','Requests','Fairness'];let pid='';
+const tabs=['Home','Schedule','Call','Requests','Fairness','Locum'];let pid='';
 let canManage=false,email='',locked=false,signing=false
 const postLogin=(path,body)=>prhFetch(path,{method:'POST',headers:{'Content-Type':'application/json','X-PRH-Request':'submit'},body:JSON.stringify(body),signal:AbortSignal.timeout(20000)})
 function login(step=false,msg='',remember=false){
@@ -104,7 +104,7 @@ async function loadPublished(){
  if(location.hash==='#admin'||location.hash==='#locum'){
    const target=location.hash.slice(1);
    history.replaceState(null,'',location.pathname);
-   if(canManage&&desktopLayout.matches){location.replace('./'+target+'.html?v=2');return}
+   if(target==='locum'||canManage&&desktopLayout.matches){location.replace('./'+target+'.html?v=locum1');return}
  }
  if(openAccess&&canManage)tab='Access';
  if(openAccess){openAccess=false;history.replaceState(null,'',location.pathname)}
@@ -119,7 +119,7 @@ let today=localDay();
 const currentWeek=()=>Math.max(0,weeks.findLastIndex(w=>w.start<=today));
 const currentMonth=()=>Math.max(0,months.findLastIndex(m=>m<=today.slice(0,7)));
 function navigation(){ $('nav').innerHTML=(canManage?[...tabs,'Access']:tabs).map(t=>'<button data-tab="'+t+'">'+icon(t)+(t==='Access'?'Physician Access':t==='Requests'?'Call Requests':t==='Home'?'My schedule':t==='Schedule'?'Dept':t)+'</button>').join('');}
-$('nav').onclick=e=>{const b=e.target.closest('button');if(b){tab=b.dataset.tab;render();if(tab==='Home'&&$('#personal'))positionCalendar($('#personal'));window.scrollTo(0,0)}};
+$('nav').onclick=e=>{const b=e.target.closest('button');if(b){if(b.dataset.tab==='Locum'){location.assign('./locum.html?v=locum1');return}tab=b.dataset.tab;render();if(tab==='Home'&&$('#personal'))positionCalendar($('#personal'));window.scrollTo(0,0)}};
 const names={OP1:'Outpatients 1',OP2:'Outpatients 2',OP3:'Outpatients 3',CAR1:'Cardiology 1',CAR2:'Cardiology 2',Resp:'Respirology',Nephro:'Nephrology'};
 function events(p){
  const out=[];

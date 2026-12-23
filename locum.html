@@ -1,6 +1,6 @@
 <!doctype html>
 <html>
-<head><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-YlmZ10pFEd7vYh6N9MThSQ9FEgClAd+qg5jHbovuB2E=' 'sha256-R/XUanCGGO0IcIl20rzVVE5oQOiobyphkjooX84bRZU=' 'sha256-e9pEjeIgBUa760l9lnDmE9krWR9r2NpU7ygWMsjimqc=' 'sha256-xajNQivyTIfUmVQ+FVpVkDerPqkc6GpCRNRJUa7LMmY='; connect-src https://sptnpbtwlowhurtqhnqv.supabase.co; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'"><script src="./client.js?v=20261223c"></script>
+<head><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-YlmZ10pFEd7vYh6N9MThSQ9FEgClAd+qg5jHbovuB2E=' 'sha256-R/XUanCGGO0IcIl20rzVVE5oQOiobyphkjooX84bRZU=' 'sha256-e9pEjeIgBUa760l9lnDmE9krWR9r2NpU7ygWMsjimqc=' 'sha256-xI7gIWvkCYtscM8kgy63ZuFmtaSbClJvy7+iuRujOjA='; connect-src https://sptnpbtwlowhurtqhnqv.supabase.co; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'"><script src="./client.js?v=20261223c"></script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Locum availability</title>
@@ -297,8 +297,8 @@ thead .service-Weekend{background:var(--svc-weekend)!important}
 #rq .rq-grid .rq-tag{font-size:10px}
 }
 </style>
-<script src="./supabase.js?v=prh-20261223b"></script>
-<link rel="stylesheet" href="./scheduler.css">
+<script src="./supabase.js?v=locum1"></script>
+<link rel="stylesheet" href="./scheduler.css"><style>body[data-page=locum] .side-footer{display:flex;flex-wrap:wrap;gap:16px;color:white}body[data-page=locum] .side-footer a{padding:8px 0;text-decoration:underline}body[data-page=locum] .sidebar .side-footer{margin-top:12px}</style>
 <style>.service-header .duty-icon{display:block;margin:0 auto 3px}.day-note .duty-icon{width:14px;height:14px;margin-right:3px}.agenda-duty .duty-icon{margin-right:3px}</style>
 <style>.fair-choice{display:flex;background:#edf3f7;border-radius:12px;padding:4px;gap:4px;width:min(100%,370px);box-sizing:border-box}.fair-choice button{flex:1;min-height:40px;border:none;border-radius:9px;background:transparent;color:#40576c;font:600 14px system-ui;padding:6px;cursor:pointer;justify-content:center}.fair-choice button[aria-pressed=true]{background:#164961;color:white}#periodDates{font-size:13px;color:#496172;margin:10px 0 16px}</style></head>
 <body data-page="locum">
@@ -2467,7 +2467,7 @@ function chipForOwner(state, ownerId, kind=''){
           </nav>
           <div class="side-footer">
             <a href="./index.html" style="color:inherit">Physician portal</a>
-            <a href="./admin.html?v=2" style="color:inherit">Admin dashboard</a>
+            ${window.PRHLocumAdmin?'<a href="./admin.html?v=2" style="color:inherit">Admin dashboard</a>':''}
           </div>
         </aside>
         <main class="main-panel">
@@ -3499,7 +3499,7 @@ function renderOverrides(state){
     const currentId = state.physicians.some(p => p.id === storedPhysicianId) ? storedPhysicianId : '';
     const tabs = [['schedule','Master Schedule'],['calls','Night Call'],['request','Submit Request'],['history','Request History']].map((x,i)=>({key:x[0],label:x[1],active:i===0}));
     getPortalBase('Physician Portal','View assignments and submit requests',tabs,'Physician Details');
-    el('#topActions').innerHTML = `<div class="top-inputs"><label>Physician</label><select id="physicianSelect"><option value="" ${!currentId?'selected':''}>Select initials...</option>${state.physicians.map(p => `<option value="${p.id}" ${p.id===currentId?'selected':''}>${p.name}</option>`).join('')}</select></div>`;
+    el('#topActions').innerHTML = `<div class="top-inputs"><label>Physician</label><select id="physicianSelect"><option value="" ${!currentId?'selected':''}>Select initials...</option>${state.physicians.map(p => `<option value="${p.id}" ${p.id===currentId?'selected':''}>${safe(p.name)}</option>`).join('')}</select></div>`;
     renderPhysicianSummaryBar(currentId);
     let active='schedule';
     attachTabBehavior(tab => { active=tab; draw(); });
@@ -3590,7 +3590,7 @@ function renderOverrides(state){
     const tabs = [['coverage','Coverage Weeks'],['calls','Call Dates'],['weekends','Weekend Dates'],['summary','Summary']].map((x,i)=>({key:x[0],label:x[1],active:i===0}));
     getPortalBase('Locum Portal','Set weekly coverage and explicit call availability',tabs,'Locum Details');
     const selected = state.locums.find(l => l.id === currentId) || state.locums[0];
-    el('#topActions').innerHTML = `<div class="top-inputs"><label>Locum</label><select id="locumSelect">${state.locums.map(l => `<option value="${l.id}" ${l.id===selected.id?'selected':''}>${l.name}</option>`).join('')}</select></div>`;
+    el('#topActions').innerHTML = `<div class="top-inputs"><label>Locum</label><select id="locumSelect">${state.locums.map(l => `<option value="${l.id}" ${l.id===selected.id?'selected':''}>${safe(l.name)}</option>`).join('')}</select></div>`;
     renderLocumSummaryBar(selected);
     let active='coverage';
     attachTabBehavior(tab => { active=tab; draw(); });
@@ -3675,7 +3675,7 @@ function renderOverrides(state){
       <div class="section-title"><h2>Weekly Service Coverage</h2></div>
       <div class="selector-grid">
         <div><label class="small">Coverage Type</label><select id="locumGeneralType" class="field" style="width:100%"><option value="general" ${loc.generalLocum?'selected':''}>General Locum</option><option value="covering" ${!loc.generalLocum?'selected':''}>Covering for Specific Physician</option></select></div>
-        <div ${loc.generalLocum?'class="hidden"':''} id="coveringWrap"><label class="small">Covering Physician</label><select id="coveringPhysician" class="field" style="width:100%">${state.physicians.map(p => `<option value="${p.id}" ${loc.coveringPhysician===p.id?'selected':''}>${p.name}</option>`).join('')}</select></div>
+        <div ${loc.generalLocum?'class="hidden"':''} id="coveringWrap"><label class="small">Covering Physician</label><select id="coveringPhysician" class="field" style="width:100%">${state.physicians.map(p => `<option value="${p.id}" ${loc.coveringPhysician===p.id?'selected':''}>${safe(p.name)}</option>`).join('')}</select></div>
       </div>
       <div class="detail-box" style="margin-top:12px">Click any weekday in the calendar to select that Monday to Friday service week. Selected weeks appear below so you can choose which services you are covering.</div>
       <div id="locumCoverageCalendar" class="calendar-months">${monthKeys.map(monthKey => renderMonthCalendar(monthKey, (dateStr, day) => {
@@ -3703,7 +3703,7 @@ function renderOverrides(state){
         cur = window.SchedulerEngine.addDays(cur,1);
       }
     });
-    const typeSel = el('#locumGeneralType'); if(typeSel) typeSel.onchange = () => renderLocum();
+    const typeSel = el('#locumGeneralType'); if(typeSel) typeSel.onchange = () => { el("#coveringWrap").classList.toggle("hidden",typeSel.value==="general"); };
     function redrawSelections(){
       const wrap = el('#locumCoverageSelections');
       const selectedWeeks = weeks.filter(w => selectedMap[w.weekStart]);
@@ -3740,7 +3740,7 @@ function renderOverrides(state){
         .map(([weekStart, services]) => ({ weekStart, services:[...services].sort() }))
         .filter(x => x.services.length);
       window.AppState.saveLocum(locumId, loc2);
-      alert('Locum weekly coverage saved.');
+      
       renderLocum();
       const tab=el('.side-nav button[data-tab="coverage"]'); if(tab) tab.click();
     };
@@ -3769,7 +3769,7 @@ function renderOverrides(state){
     els('[data-loc-call]').forEach(btn => btn.onclick = () => { const d=btn.dataset.locCall; if(selection.singles.has(d)) selection.singles.delete(d); else selection.singles.add(d); redraw(); });
     redraw();
     el('#clearCallDates').onclick = () => { selection.singles.clear(); redraw(); };
-    el('#saveLocumCalls').onclick = () => { window.AppState.saveLocum(locumId, { callDates:[...selection.singles].sort() }); alert('Locum call dates saved.'); renderLocum(); const tab=el('.side-nav button[data-tab="calls"]'); if(tab) tab.click(); };
+    el('#saveLocumCalls').onclick = () => { window.AppState.saveLocum(locumId, { callDates:[...selection.singles].sort() });  renderLocum(); const tab=el('.side-nav button[data-tab="calls"]'); if(tab) tab.click(); };
   }
   function renderLocumWeekendEditor(state, loc){
     const start = state.settings.scheduleStart || window.SchedulerEngine.iso(new Date());
@@ -3802,7 +3802,7 @@ function renderOverrides(state){
     els('[data-loc-weekend]').forEach(btn => btn.onclick = () => { const d=btn.dataset.locWeekend; if(!d) return; if(selection.singles.has(d)) selection.singles.delete(d); else selection.singles.add(d); redraw(); });
     redraw();
     el('#clearWeekendDates').onclick = () => { selection.singles.clear(); redraw(); };
-    el('#saveLocumWeekends').onclick = () => { window.AppState.saveLocum(locumId, { weekendDates:[...selection.singles].sort() }); alert('Locum weekend dates saved.'); renderLocum(); const tab=el('.side-nav button[data-tab="weekends"]'); if(tab) tab.click(); };
+    el('#saveLocumWeekends').onclick = () => { window.AppState.saveLocum(locumId, { weekendDates:[...selection.singles].sort() });  renderLocum(); const tab=el('.side-nav button[data-tab="weekends"]'); if(tab) tab.click(); };
   }
   function renderLocumSummaryPage(state, loc){
     return `<div class="panel-grid"><div class="card"><div class="section-title"><h2>Weekly Coverage</h2></div><div class="list">${(loc.weeklyCoverage||[]).length ? loc.weeklyCoverage.map(w => `<div class="list-item"><strong>${safe(w.weekStart)}</strong><div class="small">${safe((w.services||[]).join(', '))}</div></div>`).join('') : '<div class="list-item">No weekly service coverage selected.</div>'}</div></div><div class="stack"><div class="card"><div class="section-title"><h2>Weekday Call Dates</h2></div><div class="small">${(loc.callDates||[]).join(', ') || 'None selected'}</div></div><div class="card"><div class="section-title"><h2>Weekend Dates</h2></div><div class="small">${(loc.weekendDates||[]).join(', ') || 'None selected'}</div></div></div></div>`;
@@ -3834,7 +3834,7 @@ function renderOverrides(state){
       else if(PAGE==='locum') renderLocum();
       else if(PAGE==='mobile') renderMobile();
       else renderIndex();
-      window.SchedulerCloud?.startPolling?.('schedulerRebuildStateV13', () => {
+      if(PAGE!=='locum') window.SchedulerCloud?.startPolling?.('schedulerRebuildStateV13', () => {
         // Do not hard reload on cloud sync. Reloading was resetting the physician selector
         // back to the default and jumping the user to the top while they were filling requests.
         const y = window.scrollY || 0;
