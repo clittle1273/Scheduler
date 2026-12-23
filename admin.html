@@ -1,10 +1,11 @@
 <!doctype html>
 <html>
-<head><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-YlmZ10pFEd7vYh6N9MThSQ9FEgClAd+qg5jHbovuB2E=' 'sha256-R/XUanCGGO0IcIl20rzVVE5oQOiobyphkjooX84bRZU=' 'sha256-e9pEjeIgBUa760l9lnDmE9krWR9r2NpU7ygWMsjimqc=' 'sha256-Vv4z2rlYOevddU+VKrTKqULkNYDK/2JKVXw2EPmQ3Hw='; connect-src https://sptnpbtwlowhurtqhnqv.supabase.co; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'"><script src="./client.js?v=20261223c"></script>
+<head><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-YlmZ10pFEd7vYh6N9MThSQ9FEgClAd+qg5jHbovuB2E=' 'sha256-R/XUanCGGO0IcIl20rzVVE5oQOiobyphkjooX84bRZU=' 'sha256-e9pEjeIgBUa760l9lnDmE9krWR9r2NpU7ygWMsjimqc=' 'sha256-IueJ+XxIxeteXdsEHaREAI+cdq7BHlk3yRW9iyF3BTE='; connect-src https://sptnpbtwlowhurtqhnqv.supabase.co; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'"><script src="./client.js?v=20261223c"></script><script src="./access.js?v=1"></script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Admin Dashboard</title>
   <style>
+#adminAccessPanel .card{padding:20px;max-width:800px}#adminAccessPanel .member{border-top:1px solid #dde6eb;padding:14px 0;overflow-wrap:anywhere}#adminAccessPanel .member strong{display:block;margin-bottom:8px}#adminAccessPanel .member button{margin-right:8px}#adminAccessPanel #enable label{display:block;margin:12px 0}#adminAccessPanel #enable input,#adminAccessPanel #enable select{display:block;width:100%;padding:10px;border:1px solid #cddce5;border-radius:8px}#adminAccessPanel #enable[hidden]{display:none!important}#adminAccessPanel .warn{color:#a42d2d}
 
 /* Exact fix: fairness header service cells only */
 .fairness-tight th.service-ICU,
@@ -2581,6 +2582,7 @@ function chipForOwner(state, ownerId, kind=''){
   }
 
   function renderAdmin(){
+    const retainAccess=el('.side-nav button.active')?.dataset.tab==='access';
     const state = S();
     const tabs = [
       ['overview','Overview'],
@@ -2597,7 +2599,6 @@ function chipForOwner(state, ownerId, kind=''){
     renderAdminSummaryBar();
     const active = { key:'overview' };
     function redraw(tabKey){
-      if(tabKey==='access'){location.assign('./index.html#access');return;}
       active.key = tabKey || active.key;
       els('.side-nav button').forEach(btn=>btn.classList.toggle('active',btn.dataset.tab===active.key));
       renderAdminSummaryBar();
@@ -2653,6 +2654,10 @@ function chipForOwner(state, ownerId, kind=''){
       } else if(active.key === 'locums'){
         main.innerHTML = '<a class="btn" href="./locum.html?v=locum1">Edit locum availability</a>'+renderLocumCoverage(st);
         if(inspector) inspector.innerHTML = '';
+      } else if(active.key === 'access'){
+        main.innerHTML = '<section id="adminAccessPanel"></section>';
+        if(inspector) inspector.innerHTML = '';
+        window.PRHAccess.render(el('#adminAccessPanel'),()=>location.replace('./index.html#admin'));
       } else if(active.key === 'publish'){
         main.innerHTML = renderPublishReview(st, summary);
         if(inspector) inspector.innerHTML = '';
@@ -2662,7 +2667,7 @@ function chipForOwner(state, ownerId, kind=''){
 
     attachTabBehavior(redraw);
     bindAdminTopActions(redraw);
-    redraw('overview');
+    redraw(retainAccess?'access':'overview');
   }
 
   function renderAdminSummaryBar(){

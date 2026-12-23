@@ -1,44 +1,7 @@
 const desktopLayout=window.matchMedia('(min-width: 960px)')
 const installedApp=window.matchMedia('(display-mode: standalone)')
 const showWebTools=()=>desktopLayout.matches&&!installedApp.matches&&navigator.standalone!==true
-async function manage(container){
- container.innerHTML=title('Physician Access')+'<div class="panel"><p class="hint">Administrators · CL and JL. Changes apply to this app only. No invitation emails are sent.</p><div id="list"></div><form id="enable"><label>Physician<select name="id" required></select></label><label>Registered email<input name="email" type="email" required autocomplete="off" autocapitalize="none"></label><button class="primary wide">Enable access</button></form><p role="status" id="message"></p></div>'
- const form=$('#enable'),list=$('#list'),message=$('#message')
- container.onclick=e=>e.stopPropagation()
- let updating=false
- async function apply(action,item={}){
-  if(updating)return
-  updating=true;message.textContent='Checking access…';form.hidden=true
-  try{
-   const r=await postLogin('/members',{action,...item})
-   if(r.status===401)return login()
-   if(!r.ok){message.textContent=r.status===409?'Duplicate email or list changed. Refresh this tab.':'Unable to update. Check the address and refresh.';return}
-   const {results,ids}=await r.json()
-   list.replaceChildren()
-   for(const row of results){
-    const box=document.createElement('section')
-    box.className='member'
-    const label=document.createElement('strong')
-    label.textContent=row.pid+' · '+row.email;box.append(label)
-    for(const op of (row.pid==='JL'?['rotate']:['rotate','revoke'])){
-     const b=document.createElement('button')
-     b.type='button';b.textContent=op==='rotate'?'Reset calendar link':'Revoke access'
-     if(op==='revoke')b.className='warn'
-     b.onclick=()=>{if(confirm((op==='rotate'?'Replace the subscription link for ':'Revoke app and calendar access for ')+row.pid+'? The old link will stop working.'))apply(op,{id:row.pid,email:row.email,added:row.added})}
-     box.append(b)
-    }
-    list.append(box)
-   }
-   const choices=ids.filter(id=>!results.some(r=>r.pid===id))
-   form.elements.id.replaceChildren(new Option('Choose initials',''),...choices.map(id=>new Option(id,id)))
-   form.elements.email.value='';form.hidden=!choices.length
-   message.textContent=action==='list'?(results.length?'':'No additional physicians enabled.'):'Access list updated.'
-  }catch{message.textContent='Could not confirm the change. Refresh to check.'}
-  finally{updating=false}
- }
- form.onsubmit=e=>{e.preventDefault();const id=form.elements.id.value,email=form.elements.email.value.trim();if(confirm('Grant '+email+' access as '+id+'?'))apply('enable',{id,email})}
- await apply('list')
-}
+const manage=container=>window.PRHAccess.render(container,()=>login());
 'use strict';
 const $=q=>document.querySelector(q), view=$('#view'), modal=$('#modal'),doctor=$('#doctor');
 const paths={Locum:'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M19 8v6M16 11h6',Access:'M3 21v-2a6 6 0 0 1 12 0v2M9 3a4 4 0 1 0 .01 0M16 11l2 2 4-5',Home:'M3 10L12 3L21 10V21H15V14H9V21H3Z',Schedule:'M3 5H21V21H3ZM3 10H21M8 3V7M16 3V7M8 15H10M14 15H16',Call:'M21 14A9 9 0 0 1 10 3A9 9 0 1 0 21 14Z',Requests:'M7 5H4V22H20V5H17M8 3H16V7H8ZM8 13H16M8 17H13',Fairness:'M4 20V12M12 20V4M20 20V8',sun:'M12 7a5 5 0 1 0 .01 0M12 2V4M12 20V22M2 12H4M20 12H22M5 5L6 6M18 18L19 19M5 19L6 18M18 6L19 5',next:'M9 5L16 12L9 19',prev:'M15 5L8 12L15 19',export:'M12 2V15M7 10L12 15L17 10M4 15V21H20V15',service:'M10 3H14V10H21V14H14V21H10V14H3V10H10Z',plus:'M12 4V20M4 12H20'};
@@ -264,7 +227,7 @@ function records(){return historyRows}
 const el=$,els=q=>Array.from(document.querySelectorAll(q)),safe=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const allRequestTypes=()=>['vacation','no_call','no_icu_week','no_gim_week','weekends_off','nephro_week_request','resp_week_request']
 function S(){
- return {requests:historyRows.map(r=>({startDate:r.a,endDate:r.b,type:allRequestTypes()[r.type],personId:pid,status:r.status.toLowerCase()})),publishedWeeks:weeks.map(w=>({weekStart:w.start,services:w.service,weekendOwner:w.weekend})),publishedNightManual:dates.map(d=>({date:d,owner:calls[d]}))}
+ return {requests:historyRows.map(r=>({id:r.id,startDate:r.a,endDate:r.b,type:allRequestTypes()[r.type],personId:pid,status:r.status.toLowerCase()})),publishedWeeks:weeks.map(w=>({weekStart:w.start,services:w.service,weekendOwner:w.weekend})),publishedNightManual:dates.map(d=>({date:d,owner:calls[d]}))}
 }
   const rq = {scope:'Upcoming', person:'', type:'', flag:'', calendar:false, month:'', day:''};
   const mobileRq={lastPid:'',month:'',day:''};
@@ -322,6 +285,26 @@ function S(){
       }
     }
   }
+  function removeRequestButton(r){
+    return r.id&&r.a>localDay()?'<button type="button" class="rq-remove" data-remove-request="'+safe(r.id)+'">Remove request</button>':'';
+  }
+  async function removeOwnRequest(id){
+    if(saving)return;
+    const r=records().find(x=>x.id===id);
+    if(!r||r.a<=localDay())return;
+    if(!confirm('Remove this '+types[r.type]+' request for '+span(r.a,r.b)+'? Published schedules will not change.'))return;
+    saving=true;rev++;notice='';
+    const buttons=els('#rq button').filter(x=>!x.disabled);buttons.forEach(x=>x.disabled=true);
+    try{
+      const response=await prhFetch('/cancel-request',{method:'POST',headers:{'Content-Type':'application/json','X-PRH-Request':'submit','X-PRH-Profile':pid},body:JSON.stringify({id:r.id,a:r.a,b:r.b,type:r.type}),signal:AbortSignal.timeout(30000)});
+      if(response.status===401)return login(false,'Sign in again to remove your request.');
+      if(response.status===409)notice='Request changed or was already removed. Refresh and check before trying again.';
+      else if(response.status===400)notice='Only future requests can be removed. Contact an administrator for changes to ongoing or past requests.';
+      else if(!response.ok)throw Error();
+      else{historyRows=await response.json();notice='Request removed. Published schedules are unchanged.'}
+    }catch{notice='Removal not confirmed. Refresh your requests before trying again.'}
+    finally{saving=false;buttons.forEach(x=>x.disabled=false);if(!locked)render()}
+  }
   function renderMobileRequests(state,pid){
     const today=localDay();
     if(mobileRq.lastPid!==pid)Object.assign(mobileRq,{lastPid:pid,month:today.slice(0,7),day:''});
@@ -347,7 +330,7 @@ function S(){
       const items=onDay(mobileRq.day);
       html+='<div class="mobile-rq-detail" aria-live="polite"><h3>'+safe(fmt(mobileRq.day,{weekday:'long',month:'long',day:'numeric'}))+'</h3>'+ (items.length?items.map(r=>{
         const [label,ink,bg]=meta(r.type);
-        return '<div class="mobile-rq-item"><div class="between"><span class="rq-tag" style="color:'+ink+';background:'+bg+'">'+safe(label)+'</span><strong class="'+(r.status==='denied'?'warn':'')+'">'+status(r)+'</strong></div><small>'+safe(rqDate(r.a)+(r.a===r.b?'':' – '+rqDate(r.b)))+'</small>'+(r.clashes.length?'<small class="rq-alert">Published conflict · '+safe(r.clashes.join(' • '))+'</small>':'')+'</div>'
+        return '<div class="mobile-rq-item"><div class="between"><span class="rq-tag" style="color:'+ink+';background:'+bg+'">'+safe(label)+'</span><strong class="'+(r.status==='denied'?'warn':'')+'">'+status(r)+'</strong></div><small>'+safe(rqDate(r.a)+(r.a===r.b?'':' – '+rqDate(r.b)))+'</small>'+(r.clashes.length?'<small class="rq-alert">Published conflict · '+safe(r.clashes.join(' • '))+'</small>':'')+removeRequestButton(r)+'</div>'
       }).join(''):'<p class="hint">No requests on this date.</p>')+'</div>';
     }else html+='<p class="hint">Tap a date for request details.</p>';
     return html+'</section>';
@@ -402,7 +385,7 @@ function S(){
       const dates=rqDate(r.a)+(r.a===r.b?'':' – '+rqDate(r.b)+(r.a.slice(0,4)!==r.b.slice(0,4)?', '+r.b.slice(0,4):''));
       html+=`<div class="rq-row"><span>${dates}</span><strong>${safe(r.personId)}</strong>${pill(r)}<span class="rq-status" style="color:${denied?'#924036':'#126453'}">${denied?'Rejected':r.status==='pending'?'Pending':'Approved'}</span>
       ${r.away.length?'<small>Vacation overlap with '+safe(r.away.join(' • '))+'</small>':''}
-      ${r.clashes.length?'<small class="rq-alert">Published conflict · '+safe(r.clashes.join(' • '))+'</small>':''}</div>`;
+      ${r.clashes.length?'<small class="rq-alert">Published conflict · '+safe(r.clashes.join(' • '))+'</small>':''}${removeRequestButton(r)}</div>`;
     }
     return html+(shown.length?'':'<p>No requests match this view.</p>')+'</section>';
   }
@@ -412,6 +395,7 @@ function S(){
       el('#rq').outerHTML=renderPersonalRequests(S(),pid);
       bindPersonalRequests(pid);
     };
+    els('#rq [data-remove-request]').forEach(x=>x.onclick=()=>removeOwnRequest(x.dataset.removeRequest));
     els('#rq [data-mobile-month]').forEach(x=>x.onclick=()=>{mobileRq.month=x.dataset.mobileMonth;mobileRq.day='';refresh()});
     els('#rq [data-mobile-day]').forEach(x=>x.onclick=()=>{mobileRq.day=mobileRq.day===x.dataset.mobileDay?'':x.dataset.mobileDay;refresh()});
     els('#rq [data-filter]').forEach(x=>x.onchange=()=>{rq[x.dataset.filter]=x.value;rq.day=rq.month='';refresh()});
@@ -430,7 +414,7 @@ const requestHelp=['Time away from all assignments.','Night call only. ICU and G
 function requests(){
  const future=add(localDay(),1);
  desktopRequest??={type:0,a:'',b:'',month:future.slice(0,7)};
- return (showWebTools()?'<form class="panel web-request" id="webRequestForm"><h2>Submit Request</h2><div class="web-request-fields"><label>Request Type<select id="webKind">'+types.map((t,i)=>'<option value="'+i+'" '+(desktopRequest.type===i?'selected':'')+'>'+t+'</option>').join('')+'</select></label><label>Selected Start<input type="date" readonly id="webStart"></label><label>Selected End<input type="date" readonly id="webEnd"></label></div><p class="hint" id="webHelp"></p><div class="between"><h2>Choose Dates</h2><div class="web-month-nav"><button type="button" id="webPrev" aria-label="Previous month">‹</button><strong id="webMonth"></strong><button type="button" id="webNext" aria-label="Next month">›</button><button type="button" id="webClear">Clear range</button></div></div><div id="webCalendar" class="web-request-calendar"></div><p class="warn" role="alert"></p><div class="web-save"><button class="primary" type="submit">Save request</button></div></form>':'<div class="panel"><button class="primary wide" id="request">'+icon('plus')+'New call request</button><p class="hint">Future dates only. Requests are approved when submitted. Contact an administrator for changes.</p></div>')+'<p role="status" class="status">'+notice+'</p>'+renderPersonalRequests(S(),pid)
+ return (showWebTools()?'<form class="panel web-request" id="webRequestForm"><h2>Submit Request</h2><div class="web-request-fields"><label>Request Type<select id="webKind">'+types.map((t,i)=>'<option value="'+i+'" '+(desktopRequest.type===i?'selected':'')+'>'+t+'</option>').join('')+'</select></label><label>Selected Start<input type="date" readonly id="webStart"></label><label>Selected End<input type="date" readonly id="webEnd"></label></div><p class="hint" id="webHelp"></p><div class="between"><h2>Choose Dates</h2><div class="web-month-nav"><button type="button" id="webPrev" aria-label="Previous month">‹</button><strong id="webMonth"></strong><button type="button" id="webNext" aria-label="Next month">›</button><button type="button" id="webClear">Clear range</button></div></div><div id="webCalendar" class="web-request-calendar"></div><p class="warn" role="alert"></p><div class="web-save"><button class="primary" type="submit">Save request</button></div></form>':'<div class="panel"><button class="primary wide" id="request">'+icon('plus')+'New call request</button><p class="hint">Future dates only. Remove future requests from the calendar. Contact an administrator about ongoing or past requests.</p></div>')+'<p role="status" class="status">'+notice+'</p>'+renderPersonalRequests(S(),pid)
 }
 function bindDesktopRequest(){
  const form=$('#webRequestForm'), r=desktopRequest, future=add(localDay(),1), kind=$('#webKind');
@@ -549,7 +533,7 @@ function render(){if(locked)return;
  document.querySelectorAll('nav button').forEach(b=>b.dataset.tab===tab?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
  if(canManage&&showWebTools()&&tab==='Access'){
    if(!$('#accessPanel')){
-     view.innerHTML='<section id="accessPanel"></section><button class="wide link" id="reloadAccess">Refresh access</button><button class="link wide" id="logout">Sign out</button>';
+     view.innerHTML='<section id="accessPanel"></section><button class="link wide" id="logout">Sign out</button>';
      manage($('#accessPanel'));
    }
    return;
