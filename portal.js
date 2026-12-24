@@ -9,7 +9,7 @@ const tabs=['Home','Schedule','Call','Requests','Fairness','Locum'];let pid='';
 let canManage=false,email='',locked=false,signing=false,locumPanel=null
 const postLogin=(path,body)=>prhFetch(path,{method:'POST',headers:{'Content-Type':'application/json','X-PRH-Request':'submit'},body:JSON.stringify(body),signal:AbortSignal.timeout(20000)})
 function login(step=false,msg='',remember=false){
- locked=true;canManage=false;rq.lastPid='';mobileRq.lastPid='';rev++;pid='';ready=false;notice='';historyRows=[];weeks=[];months=[];dates=[];people=[];calls={};tab='Home';checked='';filter='schedule';desktopRequest=null;view.classList.remove('desktop-wide');doctor.textContent=''
+ locked=true;canManage=false;resetFairnessCredit();rq.lastPid='';mobileRq.lastPid='';rev++;pid='';ready=false;notice='';historyRows=[];weeks=[];months=[];dates=[];people=[];calls={};tab='Home';checked='';filter='schedule';desktopRequest=null;view.classList.remove('desktop-wide');doctor.textContent=''
  modal.close();modal.innerHTML='';$('footer').hidden=true
  view.innerHTML='<section class="signin"><div class="hero"><div class="eyebrow">PRH Internal Medicine</div><h2>'+(step?'Check your email':'Physician sign-in')+'</h2><p>'+(step?'Enter the numeric code from your latest PRH email.':'Use the email registered for your PRH schedule.')+'</p></div><form id="access" class="panel">'+(step?'<p id="dest"></p><label>Email code<input name="code" type="text" inputmode="numeric" required pattern="[0-9]{6,10}" maxlength="10" autocomplete="one-time-code"></label>':'<label>Email address<input required name="email" type="email" autocomplete="email" autocapitalize="none" spellcheck="false"></label>')+'<label style="display:flex;align-items:center;gap:10px;margin:16px 0 4px;font-weight:600"><input name="remember" type="checkbox" style="width:20px;height:20px;margin:0;flex:none;accent-color:#007366">Remember me for 30 days</label><p class="hint" style="margin:4px 0">Personal devices only. This includes admin access if you have it.</p><p id="problem" role="status" class="warn"></p><button class="primary wide" type="submit">'+(step?'Verify and sign in':'Email me a code')+'</button></form>'+(step?'<button class="link wide" id="back">Change email or request a new code</button>':'')+'</section>'
  const form=$('#access'),problem=$('#problem'),button=form.querySelector('button')
@@ -46,6 +46,27 @@ async function logout(){
 let historyRows=[],notice='',saving=false,rev=0; const types=['Vacation','No call','No ICU week','No GIM week','Weekends off','Nephro week request','Resp week request'];
 let weeks=[],calls={},people=[],dates=[],months=[],ready=false,failed=false,checked='',wi=0,mi=0,tab='Home',filter='schedule';
 let periods=[];
+let fairnessCredit=null,fairnessCreditError=false,fairnessCreditPending=null,fairnessCreditEpoch=0;
+function resetFairnessCredit(){fairnessCredit=null;fairnessCreditError=false;fairnessCreditPending=null;fairnessCreditEpoch++}
+function loadFairnessCredit(){
+ if(fairnessCreditPending||fairnessCreditError||locked||tab!=='Fairness')return;
+ const epoch=fairnessCreditEpoch,profile=pid;
+ fairnessCreditPending=(async()=>{
+  try{
+   const r=await prhFetch('/locum-state',{cache:'no-store',signal:AbortSignal.timeout(18000)});
+   if(epoch!==fairnessCreditEpoch||locked||pid!==profile)return;
+   if(r.status===401){login();return}if(!r.ok)throw Error();
+   const [row]=await r.json(),state=row?.state;
+   if(epoch!==fairnessCreditEpoch||locked||pid!==profile)return;
+   if(!Array.isArray(state?.physicians)||!Array.isArray(state?.locums))throw Error();
+   const physicians=state.physicians.map(p=>p.id).filter(id=>typeof id==='string'&&id);
+   const valid=new Set(physicians);
+   const locums=new Map(state.locums.map(l=>[l.id,!l.generalLocum&&valid.has(l.coveringPhysician)?l.coveringPhysician:null]));
+   fairnessCredit={physicians:[...valid].sort(),locums};
+  }catch{if(epoch===fairnessCreditEpoch)fairnessCreditError=true}
+  finally{if(epoch===fairnessCreditEpoch){fairnessCreditPending=null;if(!locked&&tab==='Fairness')render()}}
+ })();
+}
 let activeRefresh=null
 function sync(){
  if(locked||saving)return
@@ -65,6 +86,7 @@ async function loadPublished(){
  wi=weeks.some(w=>w.start===wk)?weeks.findIndex(w=>w.start===wk):currentWeek();
  mi=months.includes(mo)?months.indexOf(mo):currentMonth();
  periods=data.periods||[];
+ if(tab==='Fairness')resetFairnessCredit();
  if(location.hash==='#admin'||location.hash==='#locum'){
    const target=location.hash.slice(1);
    history.replaceState(null,'',location.pathname);
@@ -82,7 +104,7 @@ let today=localDay();
 const currentWeek=()=>Math.max(0,weeks.findLastIndex(w=>w.start<=today));
 const currentMonth=()=>Math.max(0,months.findLastIndex(m=>m<=today.slice(0,7)));
 function navigation(){ $('nav').innerHTML=(showWebTools()?tabs:tabs.filter(t=>!['Locum','Fairness'].includes(t))).map(t=>'<button data-tab="'+t+'">'+icon(t)+(t==='Requests'?'Call Requests':t==='Home'?'My schedule':t==='Schedule'?'Team':t)+'</button>').join('');}
-$('nav').onclick=e=>{const b=e.target.closest('button');if(b){if(saving)return;if(tab==='Locum'&&b.dataset.tab!=='Locum'&&locumPanel&&!locumPanel.canLeave())return;tab=b.dataset.tab;render();if(tab==='Home'&&$('#personal'))positionCalendar($('#personal'));window.scrollTo(0,0)}};
+$('nav').onclick=e=>{const b=e.target.closest('button');if(b){if(saving)return;if(tab==='Locum'&&b.dataset.tab!=='Locum'&&locumPanel&&!locumPanel.canLeave())return;if(b.dataset.tab==='Fairness'&&tab!=='Fairness')resetFairnessCredit();tab=b.dataset.tab;render();if(tab==='Home'&&$('#personal'))positionCalendar($('#personal'));window.scrollTo(0,0)}};
 const names={OP1:'Outpatients 1',OP2:'Outpatients 2',OP3:'Outpatients 3',CAR1:'Cardiology 1',CAR2:'Cardiology 2',Resp:'Respirology',Nephro:'Nephrology'};
 function events(p){
  const out=[];
@@ -202,16 +224,23 @@ function calendar(){
  Array.from({length:last},(_,i)=>{const d=add(start,i);return '<div class="'+(calls[d]===pid?'mine':day(d)%6===0?'wk':'')+(d===today?' today':'')+'">'+(i+1)+'<b>'+(calls[d]??'–')+'</b></div>'}).join('')+'</div><p class="hint">Teal marks your calls. A dash is outside published dates.</p><div class="panel">'+events(pid).filter(e=>e.type!=='service'&&e.b>=start&&e.a<=add(start,last-1)).map(row).join('')+'</div>'
 }
 function fairness(){
+ if(!fairnessCredit){
+  if(!fairnessCreditError)loadFairnessCredit();
+  return title('Fairness')+(fairnessCreditError?'<p class="warn" role="alert">Could not load locum credits. Refresh schedule to retry.</p>':'<p role="status">Loading fairness totals…</p>');
+ }
+ const credit=owner=>fairnessCredit.locums.has(owner)?fairnessCredit.locums.get(owner):owner;
  const yr=localDay().slice(0,4),anchor=weeks[wi]?.start||localDay();
  const active=periods.find(a=>a.start<=anchor&&a.end>=anchor)||periods.find(a=>a.start>=anchor)||periods.at(-1)||{start:dates[0],end:dates.at(-1)};
  const range=filter==='year'?{start:yr+'-01-01',end:yr+'-12-31'}:active;
  const within=d=>d>=range.start&&d<=range.end;
  const services=['ICU','GIM','CAR1','CAR2','OP1','OP2','OP3','Resp','Nephro'];
  const serviceRows=weeks.filter(w=>within(w.start));
- return title('Fairness')+'<div class="fair-choice" role="group" aria-label="Fairness period"><button data-period="schedule" aria-pressed="'+(filter==='schedule')+'">This schedule</button><button data-period="year" aria-pressed="'+(filter==='year')+'">This year</button></div><p id="periodDates">'+range.start+' – '+range.end+'</p><div class="panel fair-table-wrap"><table class="fair-table"><thead><tr><th scope="col">Physician</th>'+services.map(k=>'<th scope="col" class="svc-'+k+'">'+k+'</th>').join('')+'<th scope="col">Weekday call</th><th scope="col" title="Included in weekday call">Fridays</th><th scope="col">Weekend call</th></tr></thead><tbody>'+people.map(p=>{
- const rows=events(p).filter(e=>within(e.a)),count=t=>rows.filter(e=>e.type===t).length;
- return '<tr class="'+(p===pid?'mine':'')+'"><th scope="row">'+safe(p)+'</th>'+services.map(k=>'<td>'+serviceRows.filter(w=>w.service[k]===p).length+'</td>').join('')+'<td>'+count('moon')+'</td><td>'+rows.filter(e=>e.type==='moon'&&day(e.a)===5).length+'</td><td>'+count('sun')+'</td></tr>'
- }).join('')+'</tbody></table></div><p class="hint">Published assignments only. Weekday calls include Fridays. Weekends count once, on Saturday. Each service week counts on its start date. Direct assignments only; locum credit and drafts are excluded.</p>'
+ const weekdayDates=dates.filter(d=>within(d)&&day(d)>0&&day(d)<6);
+ const weekendWeeks=weeks.filter(w=>within(add(w.start,5)));
+ return title('Fairness')+'<div class="fair-choice" role="group" aria-label="Fairness period"><button data-period="schedule" aria-pressed="'+(filter==='schedule')+'">This schedule</button><button data-period="year" aria-pressed="'+(filter==='year')+'">This year</button></div><p id="periodDates">'+range.start+' – '+range.end+'</p><div class="panel fair-table-wrap"><table class="fair-table"><thead><tr><th scope="col">Physician</th>'+services.map(k=>'<th scope="col" class="svc-'+k+'">'+k+'</th>').join('')+'<th scope="col">Weekday call</th><th scope="col" title="Included in weekday call">Fridays</th><th scope="col">Weekend call</th></tr></thead><tbody>'+fairnessCredit.physicians.map(p=>{
+ const nights=weekdayDates.filter(d=>credit(calls[d])===p);
+ return '<tr class="'+(p===pid?'mine':'')+'"><th scope="row">'+safe(p)+'</th>'+services.map(k=>'<td>'+serviceRows.filter(w=>credit(w.service[k])===p).length+'</td>').join('')+'<td>'+nights.length+'</td><td>'+nights.filter(d=>day(d)===5).length+'</td><td>'+weekendWeeks.filter(w=>credit(w.weekend)===p).length+'</td></tr>'
+ }).join('')+'</tbody></table></div><p class="hint">Published assignments only. Weekday calls include Fridays. Weekends count once, on Saturday. Each service week counts on its start date. Includes locum assignments credited to the physician being covered. General locum assignments and drafts are excluded.</p>'
 }
 function download(){
  const compact=d=>d.replaceAll('-',''),stamp=new Date().toISOString().replace(/[-:]/g,'').split('.')[0]+'Z';

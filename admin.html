@@ -1,6 +1,6 @@
 <!doctype html>
 <html>
-<head><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-YlmZ10pFEd7vYh6N9MThSQ9FEgClAd+qg5jHbovuB2E=' 'sha256-R/XUanCGGO0IcIl20rzVVE5oQOiobyphkjooX84bRZU=' 'sha256-e9pEjeIgBUa760l9lnDmE9krWR9r2NpU7ygWMsjimqc=' 'sha256-5fO3EUCsMnViSuvOKJTwdtnGeLrg5nKg3JxG84kPgjM='; connect-src https://sptnpbtwlowhurtqhnqv.supabase.co; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'"><script src="./client.js?v=20261223c"></script><script src="./access.js?v=1"></script>
+<head><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-YlmZ10pFEd7vYh6N9MThSQ9FEgClAd+qg5jHbovuB2E=' 'sha256-R/XUanCGGO0IcIl20rzVVE5oQOiobyphkjooX84bRZU=' 'sha256-e9pEjeIgBUa760l9lnDmE9krWR9r2NpU7ygWMsjimqc=' 'sha256-Pn1t7CiPvQ5sR5focYD8w2l0rqasS+q75opxSnRgvEY='; connect-src https://sptnpbtwlowhurtqhnqv.supabase.co; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'"><script src="./client.js?v=20261223c"></script><script src="./access.js?v=1"></script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Admin Dashboard</title>
@@ -3072,9 +3072,6 @@ function chipForOwner(state, ownerId, kind=''){
       el('#mainContent').innerHTML=renderRequestsAdmin(S());
       bindRequestAdmin();
     };
-    for(const input of [el('#adminStart'),el('#adminEnd')])input.onchange=()=>{
-      if(el('#rq')&&rq.scope==='Schedule period'){rq.day=rq.month='';refresh()}
-    };
     els('#rq [data-filter]').forEach(x=>x.onchange=()=>{rq[x.dataset.filter]=x.value;rq.day=rq.month='';refresh()});
     els('#rq [data-rq]').forEach(x=>x.onclick=()=>{
       const k=x.dataset.rq,v=x.dataset.value;
@@ -3486,7 +3483,12 @@ function renderOverrides(state){
 
   function bindAdminTopActions(redraw){
     for(const id of ['adminStart','adminEnd']) el('#'+id).addEventListener('change',()=>{
-      if(el('.side-nav button.active')?.dataset.tab==='locums') redraw('locums');
+      const tab=el('.side-nav button.active')?.dataset.tab;
+      if(tab==='locums') redraw('locums');
+      else if(tab==='requests'&&rq.scope==='Schedule period'){
+        rq.day=rq.month='';
+        redraw('requests');
+      }
     });
     el('#generateBtn').onclick = () => {
       const start = el('#adminStart').value, end = el('#adminEnd').value;
