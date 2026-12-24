@@ -37,7 +37,8 @@ const types=['vacation','no_call','no_icu_week','no_gim_week','weekends_off','ne
 const endpoint=base + '/rest/v1/scheduler_state?id=eq.global_v2_20260630'
 const valid=v=>typeof v==='string'&&/^\d{4}-\d\d-\d\d$/.test(v)&&Number.isFinite(Date.parse(v))&&iso(v)===v
 const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Vancouver'}).format(new Date())
-const own=(list,pid)=>list.filter(r=>r.personId===pid&&types.includes(r.type)&&valid(r.startDate)&&valid(r.endDate)).map(r=>({a:r.startDate,b:r.endDate,type:types.indexOf(r.type),status:r.status==='denied'?'Denied':r.status==='approved'?'Approved':'Pending'})).sort((a,b)=>a.a.localeCompare(b.a))
+const requestId=r=>typeof r.id==='string'&&r.id.length>0&&r.id.length<=200?r.id:null
+const own=(list,pid)=>list.filter(r=>r.personId===pid&&types.includes(r.type)&&valid(r.startDate)&&valid(r.endDate)).map(r=>({id:requestId(r),a:r.startDate,b:r.endDate,type:types.indexOf(r.type),status:r.status==='denied'?'Denied':r.status==='approved'?'Approved':'Pending'})).sort((a,b)=>a.a.localeCompare(b.a))
 const reply=(body,status=200,type='text/plain')=>new Response(body,{status,headers:{'content-type':type,'cache-control':'private, no-store','x-content-type-options':'nosniff','referrer-policy':'no-referrer','content-security-policy':"default-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'" }})
 const json=x=>reply(JSON.stringify(x),200,'application/json')
 async function submit(req,headers,pid){
@@ -59,6 +60,30 @@ async function submit(req,headers,pid){
  const r=await fetch(endpoint+'&select=updated_at&updated_at=eq.'+encodeURIComponent(version),{method:'PATCH',redirect:'error',headers:{...headers,'Content-Type':'application/json',Prefer:'return=representation'},body:JSON.stringify({state,updated_at})})
  if(!r.ok)throw Error()
  const result=await r.json()
+ if(!result.length)return reply('changed',409)
+ if(result.length!==1||!result[0].updated_at)throw Error()
+ return json(own(state.requests,pid))
+}
+// Only the authenticated owner can remove a future request. Match the
+// displayed request exactly and preserve the existing optimistic write guard.
+async function cancelRequest(req,headers,pid){
+ const data=await req.json().catch(()=>null)
+ if(!data||Object.keys(data).sort().join()!=='a,b,id,type')return reply('',400)
+ const {id,a,b,type}=data
+ if(typeof id!=='string'||!id.length||id.length>200||!valid(a)||!valid(b)||a<=today()||b<a||!Number.isInteger(type)||!types[type])return reply('',400)
+ const current=await fetch(endpoint+'&select=updated_at,state',{headers,redirect:'error',method:'GET'})
+ if(!current.ok)throw Error()
+ const [{state,updated_at:version}]=await current.json()
+ if(!state?.physicians?.some(p=>p.id===pid)||!Array.isArray(state.requests)||!Number.isFinite(Date.parse(version)))throw Error()
+ const matches=state.requests.map((r,i)=>({r,i})).filter(({r})=>r.personId===pid&&requestId(r)===id)
+ if(matches.length!==1)return reply('changed',409)
+ const {r,i}=matches[0]
+ if(r.startDate!==a||r.endDate!==b||r.type!==types[type]||r.startDate<=today())return reply('changed',409)
+ state.requests.splice(i,1)
+ const updated_at=new Date(Math.max(Date.now(),Date.parse(version)+1)).toISOString()
+ const resp=await fetch(endpoint+'&select=updated_at&updated_at=eq.'+encodeURIComponent(version),{method:'PATCH',redirect:'error',headers:{...headers,'Content-Type':'application/json',Prefer:'return=representation'},body:JSON.stringify({state,updated_at})})
+ if(!resp.ok)throw Error()
+ const result=await resp.json()
  if(!result.length)return reply('changed',409)
  if(result.length!==1||!result[0].updated_at)throw Error()
  return json(own(state.requests,pid))
@@ -236,6 +261,7 @@ async function route(req){
   const [m]=await rest('prh_members?select=feed&pid=eq.'+pid)
   return m?json(base+'/functions/v1/prh-scheduler/feed/'+m.feed+'.ics'):reply('',401)
  }
+ if(post&&path==='/cancel-request')return req.headers.get('X-PRH-Profile')===pid?cancelRequest(req,headers,pid):reply('',409)
  if(post&&path==='/requests')return req.headers.get('X-PRH-Profile')===pid?submit(req,headers,pid):reply('',409)
  if(post||path!=='/published')return reply('',404)
  const r=await fetch(endpoint+'&select=archives:state-%3EpublishedArchives,weeks:state-%3EpublishedWeeks,nightAssignments:state-%3EpublishedNightManual,requests:state-%3Erequests',{headers,redirect:'error'})
