@@ -1834,8 +1834,62 @@ function assignMajorServices(state, weeks, availability){
     return totals;
   }
 
+  // Friday fatigue uses the actual physician, not a locum's fairness credit.
+  // Calendar month is the Friday date; 21 days exactly is allowed across months.
+  function actualFridayBookings(state,weeks,nights=[]){
+    const active=new Set(weeks.map(w=>iso(addDays(parseDate(w.weekStart),4))));
+    const booked=new Map();
+    const archives=state.publishedArchives?.length ? state.publishedArchives :
+      [{nightAssignments:state.publishedNightManual}];
+    for(const a of archives) for(const n of a.nightAssignments || []){
+      if(n.weekend || parseDate(n.date).getDay()!==5 || active.has(n.date)) continue;
+      if(n.owner) booked.set(n.date,n.owner); else booked.delete(n.date);
+    }
+    for(const n of nights) if(!n.weekend && parseDate(n.date).getDay()===5){
+      if(n.owner) booked.set(n.date,n.owner); else booked.delete(n.date);
+    }
+    return booked;
+  }
+
+  function conflictingFridays(booked,id,date,ignoreDate=''){
+    if(parseDate(date).getDay()!==5) return [];
+    return [...booked].filter(([other,owner])=>owner===id && other!==date && other!==ignoreDate &&
+      (monthKey(other)===monthKey(date) || Math.abs(daysBetween(date,other))<21)).map(([other])=>other);
+  }
+
   function assignWeekdayNights(state, weeks, availability){
     const store = initFairnessStore(state);
+    // Recovery preference spans published/draft boundaries. Only actual weekend
+    // owners (not physicians credited for a locum) need physical recovery.
+    const boundary = serviceBoundaries(state,weeks);
+    const afterWeekend = (w,id) => isPhysicianId(state,id) && boundary.afterCall(w,id);
+    const recoveryDay = (w,id,date) => afterWeekend(w,id) ? daysBetween(date,w.weekStart) : -1;
+    const publishedDates=new Map();
+    const pastSources=state.publishedArchives?.length ? state.publishedArchives :
+      [{weeks:state.publishedWeeks,nightAssignments:state.publishedNightManual}];
+    for(const archive of pastSources){
+      for(const n of archive.nightAssignments || []) if(n.date<weeks[0]?.weekStart) publishedDates.set(n.date,n);
+      for(const w of archive.weeks || []) for(const date of [w.weekendStart,w.weekendEnd])
+        if(date && date<weeks[0]?.weekStart) publishedDates.set(date,{date,owner:w.weekendOwner,weekend:true});
+    }
+    const historicRecovery=[0,0,0,0,0];
+    for(const n of publishedDates.values()){
+      if(n.weekend || !isPhysicianId(state,n.owner)) continue;
+      const d=parseDate(n.date), i=(d.getDay()+6)%7;
+      if(i<3) continue;
+      const mon=addDays(d,-i);
+      if([1,2].some(delta=>publishedDates.get(iso(addDays(mon,-delta)))?.owner===n.owner &&
+        publishedDates.get(iso(addDays(mon,-delta)))?.weekend)) historicRecovery[i]++;
+    }
+    const runningRecovery=historicRecovery.slice();
+    const recoverPenalty=(w,id,i)=>{
+      if(!afterWeekend(w,id)) return 0;
+      if(i===4) return 1000000; // Friday only if no other eligible physician.
+      // One weighted call of preference for recovery, then a bounded
+      // Wed/Thu balancing preference; long-run weighted fairness still matters.
+      return 1 + (i===2 && runningRecovery[2]>runningRecovery[3] ? 1 : 0) +
+        (i===3 && runningRecovery[3]>runningRecovery[2] ? 1 : 0);
+    };
     const out = [];
     const map = {};
     const perMonth = {};
@@ -1861,6 +1915,8 @@ function assignMajorServices(state, weeks, availability){
         out.push({...n});
         map[n.date] = n.owner;
         if(n.owner && !n.weekend){
+          const ri=recoveryDay(w,n.owner,n.date);
+          if(ri>=2 && ri<=4) runningRecovery[ri]++;
           const key = n.owner + ':' + monthKey(n.date);
           perMonth[key] = (perMonth[key] || 0) + 1;
           addAssignmentChargeSimple(store,state,n.owner,'night');
@@ -1868,6 +1924,8 @@ function assignMajorServices(state, weeks, availability){
       }
     }
     seedLocumNightCalls(state, weeks, availability, store, out, map, perMonth, perWeek);
+    const fridayBookings=actualFridayBookings(state,weeks,out);
+    const fridayAllowed=(id,date,ignoreDate='')=>!conflictingFridays(fridayBookings,id,date,ignoreDate).length;
     const fridays=fridayCounts(state,out);
     const fridayLoad=p=>((fridays[p.id]||0)+0.5)/fairnessWeight(p,'night');
 
@@ -1880,7 +1938,7 @@ function assignMajorServices(state, weeks, availability){
         if(map[date]) continue;
 
         const eligibleNight = (p,date) => {
-          if(!p.nightEligible) return false;
+          if(!p.nightEligible || !fridayAllowed(p.id,date)) return false;
           if(!availability[p.id][week.weekStart].nightAvailable) return false;
           if(hasRequest(state,p.id,'no_call',date,date) || hasRequest(state,p.id,'no_night_call',date,date) || hasVacation(state,p.id,date,date)) return false;
           if((perMonth[`${p.id}:${month}`]||0) >= 4) return false;
@@ -1892,14 +1950,16 @@ function assignMajorServices(state, weeks, availability){
         const baseCandidates = state.physicians.filter(p=>eligibleNight(p,date));
 
         const candidates = baseCandidates
-          .filter(p => !violatesHardPhysicianCallSpacing(state, map, p.id, date, week, i, weeks, idx))
+          .filter(p => !(i<=1 && afterWeekend(week,p.id)) && !violatesHardPhysicianCallSpacing(state, map, p.id, date, week, i, weeks, idx))
           .sort((a,b) => {
             if(i===4){
+              const recoveryDiff=Number(afterWeekend(week,a.id))-Number(afterWeekend(week,b.id));
+              if(recoveryDiff) return recoveryDiff;
               const diff=fridayLoad(a)-fridayLoad(b);
               if(Math.abs(diff)>1e-8 && currentScore(store,a.id,'night')===currentScore(store,b.id,'night')) return diff;
             }
-            const as = currentScore(store, a.id, 'night') + callSpacingPenalty(state, map, a.id, date, week, i, weeks, idx);
-            const bs = currentScore(store, b.id, 'night') + callSpacingPenalty(state, map, b.id, date, week, i, weeks, idx);
+            const as = currentScore(store, a.id, 'night') + recoverPenalty(week,a.id,i) + callSpacingPenalty(state, map, a.id, date, week, i, weeks, idx);
+            const bs = currentScore(store, b.id, 'night') + recoverPenalty(week,b.id,i) + callSpacingPenalty(state, map, b.id, date, week, i, weeks, idx);
             if(as !== bs) return as - bs;
             return a.id.localeCompare(b.id);
           });
@@ -1916,12 +1976,15 @@ function assignMajorServices(state, weeks, availability){
             const mk = prior.owner+':'+month, wk = prior.owner+':'+week.weekStart;
             delete map[prior.date];
             perMonth[mk]--; perWeek[wk]--;
-            const relief = eligibleNight(incumbent,date) &&
+            const relief = eligibleNight(incumbent,date) && !(i<=1 && afterWeekend(week,incumbent.id)) &&
               !violatesHardPhysicianCallSpacing(state,map,incumbent.id,date,week,i,weeks,idx) &&
-              state.physicians.filter(p=>p.id!==incumbent.id && eligibleNight(p,prior.date) &&
+              state.physicians.filter(p=>p.id!==incumbent.id && eligibleNight(p,prior.date) && !(daysBetween(prior.date,week.weekStart)<=1 && afterWeekend(week,p.id)) &&
                 !violatesHardPhysicianCallSpacing(state,map,p.id,prior.date,week,daysBetween(prior.date,week.weekStart),weeks,idx))
               .sort((a,b)=>currentScore(store,a.id,'night')-currentScore(store,b.id,'night'))[0];
             if(relief){
+              const ri=recoveryDay(week,incumbent.id,prior.date), rr=recoveryDay(week,relief.id,prior.date);
+              if(ri>=2 && ri<=4) runningRecovery[ri]--;
+              if(rr>=2 && rr<=4) runningRecovery[rr]++;
               prior.owner = relief.id;
               perMonth[relief.id+':'+month] = (perMonth[relief.id+':'+month]||0)+1;
               perWeek[relief.id+':'+week.weekStart] = (perWeek[relief.id+':'+week.weekStart]||0)+1;
@@ -1936,7 +1999,11 @@ function assignMajorServices(state, weeks, availability){
         }
         out.push({ date, owner: chosen ? chosen.id : '', weekend:false, weekStart:week.weekStart });
         if(chosen){
-          if(i===4) fridays[chosen.id]=(fridays[chosen.id]||0)+1;
+          if(i>=2 && afterWeekend(week,chosen.id)) runningRecovery[i]++;
+          if(i===4){
+            fridays[chosen.id]=(fridays[chosen.id]||0)+1;
+            fridayBookings.set(date,chosen.id);
+          }
           map[date] = chosen.id;
           perMonth[`${chosen.id}:${month}`] = (perMonth[`${chosen.id}:${month}`]||0)+1;
           perWeek[`${chosen.id}:${week.weekStart}`] = (perWeek[`${chosen.id}:${week.weekStart}`]||0)+1;
@@ -1954,9 +2021,10 @@ function assignMajorServices(state, weeks, availability){
     const flexible=out.filter(n=>!n.weekend && doctors[n.owner] && !byStart.get(n.weekStart).locked);
     const fri=flexible.filter(n=>parseDate(n.date).getDay()===5);
     const others=flexible.filter(n=>parseDate(n.date).getDay()!==5);
-    const counts=fridayCounts(state,out);
     const canMove=(from,to)=>{
       const id=from.owner,w=byStart.get(to.weekStart);
+      if(!doctors[id]?.nightEligible || !fridayAllowed(id,to.date,from.date) || hasVacation(state,id,to.date,to.date) ||
+        (daysBetween(to.date,w.weekStart)<=1 && afterWeekend(w,id))) return false;
       if(!availability[id][w.weekStart].nightAvailable || !isBFAllowedWeekdayNight(w,id)) return false;
       if(['no_call','no_night_call'].some(k=>hasRequest(state,id,k,to.date,to.date))) return false;
       if(monthKey(from.date)!==monthKey(to.date) && (perMonth[id+':'+monthKey(to.date)]||0)>=4) return false;
@@ -1973,7 +2041,51 @@ function assignMajorServices(state, weeks, availability){
         obj[id+':'+b]=(obj[id+':'+b]||0)+1;
       }
       map[to.date]=id;
+      if(parseDate(to.date).getDay()===5) fridayBookings.set(to.date,id);
     }
+    // Lexicographic recovery objective: avoid Friday first, then avoid a
+    // post-weekend call altogether, then balance Wednesday and Thursday.
+    // Swaps preserve every physician's total calls and hard constraints.
+    const recoveryCounts=historicRecovery.slice();
+    const chargeRecovery=(t,n,id,delta)=>{
+      const i=recoveryDay(byStart.get(n.weekStart),id,n.date);
+      if(i>=2 && i<=4) t[i]+=delta;
+    };
+    for(const n of out) if(!n.weekend) chargeRecovery(recoveryCounts,n,n.owner,1);
+    const objective=t=>[t[4],t[2]+t[3],Math.abs(t[2]-t[3])];
+    const compareRecovery=(a,b)=>{
+      const x=objective(a),y=objective(b);
+      for(let i=0;i<x.length;i++) if(x[i]!==y[i]) return x[i]-y[i];
+      return 0;
+    };
+    const afterSwap=(a,b)=>{
+      const t=recoveryCounts.slice();
+      chargeRecovery(t,a,a.owner,-1);chargeRecovery(t,b,b.owner,-1);
+      chargeRecovery(t,a,b.owner,1);chargeRecovery(t,b,a.owner,1);
+      return t;
+    };
+    const swap=(a,b,t)=>{
+      shift(a,b);shift(b,a);
+      [a.owner,b.owner]=[b.owner,a.owner];
+      for(let i=2;i<=4;i++) recoveryCounts[i]=t[i];
+    };
+    // Strictly improving swaps terminate; no changes to locked weeks or locums.
+    for(let pass=0;pass<flexible.length;pass++){
+      let changed=false;
+      for(const a of flexible){
+        if(recoveryDay(byStart.get(a.weekStart),a.owner,a.date)<2) continue;
+        let best=null,bestCounts=recoveryCounts;
+        for(const b of flexible){
+          if(a===b || a.owner===b.owner) continue;
+          const t=afterSwap(a,b);
+          if(compareRecovery(t,bestCounts)>=0 || !canMove(a,b) || !canMove(b,a)) continue;
+          best=b;bestCounts=t;
+        }
+        if(best){swap(a,best,bestCounts);changed=true;}
+      }
+      if(!changed) break;
+    }
+    const counts=fridayCounts(state,out);
     for(let pass=0;pass<fri.length;pass++){
       let changed=false;
       for(const f of fri){
@@ -1983,13 +2095,13 @@ function assignMajorServices(state, weeks, availability){
         for(const n of others){
           const b=n.owner;
           const next=((counts[b]||0)+0.5)/fairnessWeight(doctors[b],'night');
-          if(next>=low || !canMove(n,f) || !canMove(f,n)) continue;
+          if(next>=low || !canMove(n,f) || !canMove(f,n) ||
+            compareRecovery(afterSwap(f,n),recoveryCounts)>0) continue;
           best=n;low=next;
         }
         if(!best) continue;
-        shift(f,best);shift(best,f);
         counts[a]--;counts[best.owner]=(counts[best.owner]||0)+1;
-        [f.owner,best.owner]=[best.owner,f.owner];
+        swap(f,best,afterSwap(f,best));
         changed=true;
       }
       if(!changed) break;
@@ -2034,6 +2146,21 @@ function assignMajorServices(state, weeks, availability){
     const availability = buildAvailability(state, weeks || []);
     const issues = [];
     const nightMap = nightAssignmentsMap(nights);
+    const fridayBookings=actualFridayBookings(state,weeks,nights);
+    const fridayPairs=new Set();
+    for(const n of nights || []){
+      if(n.weekend || !isPhysicianId(state,n.owner) || parseDate(n.date).getDay()!==5) continue;
+      for(const other of conflictingFridays(fridayBookings,n.owner,n.date)){
+        const [a,b]=[n.date,other].sort(),key=n.owner+':'+a+':'+b;
+        if(fridayPairs.has(key)) continue;
+        fridayPairs.add(key);
+        const gap=Math.abs(daysBetween(a,b)), sameMonth=monthKey(a)===monthKey(b);
+        issues.push({level:'warning',code:'friday-recovery-conflict',date:n.date,key,
+          message:n.owner+' has Friday calls '+a+' and '+b+
+          (sameMonth?' in the same month':'')+(gap<21?' only '+gap+' days apart':'')+
+          '. Automatic generation requires one Friday per month and at least 21 days between Fridays; review manual override.'});
+      }
+    }
     const boundary = serviceBoundaries(state,weeks);
     const reported = new Set();
     function checkMonday(w,id){
@@ -2072,7 +2199,6 @@ function assignMajorServices(state, weeks, availability){
           message:l.id+' skipped for '+w.weekendStart+' to preserve 21 days between weekends.'});
     }
     const weekdayMonthCounts = {};
-    const weekendMonthCounts = {};
     const weekdayWeekCounts = {};
     // Include earlier archive dates for boundary checks without duplicating draft totals.
     const past = new Map();
@@ -2084,10 +2210,9 @@ function assignMajorServices(state, weeks, availability){
     for(const n of past.values()){
       nightMap[n.date] = n.owner;
       if(![monthKey(weeks[0].weekStart),monthKey(weeks.at(-1).weekendEnd)].includes(monthKey(n.date))) continue;
-      if(n.weekend && parseDate(n.date).getDay() !== 6) continue;
-      const counts = n.weekend ? weekendMonthCounts : weekdayMonthCounts;
+      if(n.weekend) continue;
       const key = n.owner + ':' + monthKey(n.date);
-      counts[key] = (counts[key]||0)+1;
+      weekdayMonthCounts[key] = (weekdayMonthCounts[key]||0)+1;
     }
 
     weeks.forEach(week => {
@@ -2129,8 +2254,9 @@ function assignMajorServices(state, weeks, availability){
           issues.push({level:'error',code:'call-spacing',message:(week.locked?'Locked ':week.pinnedServices?.Weekend?'Pinned ':'')+'weekend for '+week.weekendOwner+' conflicts with published call after '+week.weekendEnd,weekStart:week.weekStart});
         if(!boundary.beforeService(week,week.weekendOwner) && !getEligibleOwnersForWeek(state,week,'Weekend',weeks).some(p => p.id === week.weekendOwner))
           issues.push({level:'error',code:'weekend-eligibility',message:`${week.weekendOwner} unavailable for ${week.weekendStart}`,weekStart:week.weekStart});
-        const mk = `${week.weekendOwner}:${monthKey(week.weekendStart)}`;
-        weekendMonthCounts[mk] = (weekendMonthCounts[mk]||0)+1;
+        const sameMonth=[...outside].filter(([date,id])=>id===week.weekendOwner && date!==week.weekendStart && monthKey(date)===monthKey(week.weekendStart));
+        if(sameMonth.length) issues.push({level:'error',code:'weekend-limits-exceeded',weekStart:week.weekStart,
+          message:week.weekendOwner+' exceeds 1 weekend per month ('+week.weekendStart+' and '+sameMonth.map(([date])=>date).join(', ')+')'});
       }
     });
 
@@ -2159,6 +2285,8 @@ function assignMajorServices(state, weeks, availability){
       if(hasVacation(state,n.owner,n.date,n.date) || ['no_call','no_night_call'].some(type => hasRequest(state,n.owner,type,n.date,n.date)))
         issues.push({level:'error',code:'night-unavailable',message:n.owner+' unavailable on '+n.date,date:n.date});
       const nightWeek = weeks.find(w => w.weekStart === n.weekStart);
+      if(nightWeek && map[n.owner]?.type === 'physician' && parseDate(n.date).getDay()===5 && boundary.afterCall(nightWeek,n.owner))
+        issues.push({level:'warning',code:'post-weekend-friday',message:`${n.owner} has Friday call after weekend call; last-resort recovery preference`,date:n.date});
       if(n.owner === 'BF' && !isBFAllowedWeekdayNight(nightWeek, n.owner)) issues.push({ level:'error', code:'bf-nephro-night-rule', message:'BF assigned weekday night call outside a BF Nephro week', date:n.date });
       const prev = iso(addDays(parseDate(n.date), -1));
       if(map[n.owner]?.type === 'physician'){
@@ -2175,7 +2303,6 @@ function assignMajorServices(state, weeks, availability){
 
     Object.entries(weekdayMonthCounts).forEach(([k,v]) => { if(v > 4) issues.push({ level:'error', code:'call-limits-exceeded', message:`${k} exceeds 4 weekday calls per month` }); });
     Object.entries(weekdayWeekCounts).forEach(([k,v]) => { if(v > 2) issues.push({ level:'error', code:'call-limits-exceeded', message:`${k} exceeds 2 weekday calls per week` }); });
-    Object.entries(weekendMonthCounts).forEach(([k,v]) => { if(v > 1) issues.push({ level:'error', code:'weekend-limits-exceeded', message:`${k} exceeds 1 weekend per month` }); });
     return issues;
   }
 
