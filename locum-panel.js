@@ -13,20 +13,20 @@ window.PRHLocum={mount(container,{onUnauthorized,onBusy}){
     }
     return weeks;
   }};
-  let state=null,version=null,selected='',active='coverage',busy=false,dirty=false;
+  let state=null,version=null,selected='',active='coverage',busy=false,dirty=false,availabilityDirty=false;
   try{selected=localStorage.getItem('schedLocumSelected')||''}catch{}
   const S=()=>state;
   const tabs=[['coverage','Coverage Weeks'],['calls','Call Dates'],['weekends','Weekend Dates'],['summary','Summary']];
-  const keys=['id','generalLocum','coveringPhysician','weeklyCoverage','callDates','weekendDates'];
+  const keys=['id','initials','generalLocum','coveringPhysician','weeklyCoverage','callDates','weekendDates'];
   const canLeave=()=>!busy&&(!dirty||confirm('Discard unsaved locum availability changes?'));
   container.onclick=e=>e.stopPropagation();
   // Only genuine edits mark a draft dirty; month/view navigation stays harmless.
   container.addEventListener('click',e=>{
     const b=e.target.closest('button');
-    if(b&&!b.disabled&&b.matches('[data-loc-coverage-date],[data-loc-call],[data-loc-weekend],[data-loc-remove],[data-loc-remove-week],#clearCallDates,#clearWeekendDates'))dirty=true;
+    if(b&&!b.disabled&&b.matches('[data-loc-coverage-date],[data-loc-call],[data-loc-weekend],[data-loc-remove],[data-loc-remove-week],#clearCallDates,#clearWeekendDates'))dirty=availabilityDirty=true;
   },true);
   container.addEventListener('change',e=>{
-    if(e.target.matches('#locumGeneralType,#coveringPhysician,[data-week-service]'))dirty=true;
+    if(e.target.matches('#locumGeneralType,#coveringPhysician,[data-week-service]'))dirty=availabilityDirty=true;
   },true);
   function message(text,error=false){
     const box=el('#locumMessage');if(box){box.textContent=text;box.classList.toggle('warn',error)}
@@ -35,10 +35,13 @@ window.PRHLocum={mount(container,{onUnauthorized,onBusy}){
     if(!container.isConnected)return;
     if(!state.locums.length){container.innerHTML='<section class="panel locum-shell"><h2>Locum availability</h2><p>No locums are configured.</p></section>';return}
     if(!state.locums.some(l=>l.id===selected))selected=state.locums[0].id;
-    container.innerHTML='<section class="panel locum-shell"><div class="locum-toolbar"><h2>Locum availability</h2><label for="locumSelect">Locum<select id="locumSelect">'+state.locums.map(l=>'<option value="'+safe(l.id)+'" '+(l.id===selected?'selected':'')+'>'+safe(l.name)+'</option>').join('')+'</select></label></div><div class="locum-tabs" role="group" aria-label="Availability type">'+tabs.map(([key,label])=>'<button type="button" data-tab="'+key+'" aria-pressed="'+(key===active)+'">'+label+'</button>').join('')+'</div><p id="locumMessage" role="status"></p><div id="locumContent"></div></section>';
-    el('#locumSelect').onchange=e=>{if(!canLeave()){e.target.value=selected;return}selected=e.target.value;try{localStorage.setItem('schedLocumSelected',selected)}catch{}dirty=false;paint()};
-    els('.locum-tabs button').forEach(b=>b.onclick=()=>{if(b.dataset.tab===active||!canLeave())return;active=b.dataset.tab;dirty=false;paint()});
+    container.innerHTML='<section class="panel locum-shell"><div class="locum-toolbar"><h2>Locum availability</h2><label for="locumSelect">Locum<select id="locumSelect">'+state.locums.map(l=>'<option value="'+safe(l.id)+'" '+(l.id===selected?'selected':'')+'>'+safe(l.initials?l.initials+' (Locum)':l.name)+'</option>').join('')+'</select></label></div><div class="locum-tabs" role="group" aria-label="Availability type">'+tabs.map(([key,label])=>'<button type="button" data-tab="'+key+'" aria-pressed="'+(key===active)+'">'+label+'</button>').join('')+'</div><p id="locumMessage" role="status"></p><div id="locumContent"></div></section>';
+    el('#locumSelect').onchange=e=>{if(!canLeave()){e.target.value=selected;return}selected=e.target.value;try{localStorage.setItem('schedLocumSelected',selected)}catch{}dirty=availabilityDirty=false;paint()};
+    els('.locum-tabs button').forEach(b=>b.onclick=()=>{if(b.dataset.tab===active||!canLeave())return;active=b.dataset.tab;dirty=availabilityDirty=false;paint()});
     const loc=state.locums.find(l=>l.id===selected);
+    const initials=document.createElement('div');initials.className='locum-toolbar';initials.innerHTML='<label>Locum initials <input id="locumInitials" maxlength="5" autocomplete="off" placeholder="e.g. AB" value="'+safe(loc.initials||'')+'"></label><button type="button" id="saveLocumInitials">Save initials</button>';el('.locum-toolbar').after(initials);
+    el('#locumInitials').oninput=e=>{e.target.value=e.target.value.toUpperCase();dirty=true};
+    el('#saveLocumInitials').onclick=()=>{if(!availabilityDirty||confirm('Save initials only? Other unsaved availability selections will be discarded.'))saveLocum(loc.id,{})};
     const content=el('#locumContent');
     if(active==='coverage'){content.innerHTML=renderLocumCoverageEditor(state,loc);bindLocumCoverageEditor(loc.id)}
     else if(active==='calls'){content.innerHTML=renderLocumCallEditor(state,loc);bindLocumCallEditor(loc.id)}
@@ -54,7 +57,7 @@ window.PRHLocum={mount(container,{onUnauthorized,onBusy}){
       if(!res.ok)throw Error();
       const [row]=await res.json();
       if(!row?.updated_at||!Array.isArray(row.state?.locums)||!Array.isArray(row.state?.physicians))throw Error();
-      state=row.state;version=row.updated_at;dirty=false;paint();
+      state=row.state;version=row.updated_at;dirty=availabilityDirty=false;paint();
     }catch{
       if(!container.isConnected)return;
       container.innerHTML='<section class="panel locum-shell"><h2>Locum availability</h2><p class="warn" role="alert">Could not load availability.</p><button type="button" id="retryLocum">Try again</button></section>';
@@ -64,7 +67,12 @@ window.PRHLocum={mount(container,{onUnauthorized,onBusy}){
   async function saveLocum(id,patch){
     if(busy||!state)return;
     const index=state.locums.findIndex(l=>l.id===id);if(index<0)return;
-    const next={...state.locums[index],...patch};
+    const newInitials=(el('#locumInitials')?.value||'').trim().toUpperCase();
+    if(!/^[A-Z]{2,5}$/.test(newInitials)&&newInitials!==''){message('Enter 2–5 letters for initials.',true);return}
+    if(newInitials&&state.locums.some(l=>l.id!==id&&l.initials===newInitials)){message('Those initials are already in use.',true);return}
+    const old=state.locums[index];
+    if(old.initials&&newInitials!==old.initials&&!confirm('Existing future availability and draft assignments for this slot retain their dates. Published schedules keep the original initials. Continue?'))return;
+    const next={...old,...patch,initials:newInitials};
     const payload=Object.fromEntries(keys.map(k=>[k,next[k]]));
     busy=true;onBusy(true);message('Saving availability…');
     const controls=els('button,select,input').filter(c=>!c.disabled);controls.forEach(c=>c.disabled=true);
@@ -72,10 +80,11 @@ window.PRHLocum={mount(container,{onUnauthorized,onBusy}){
       const res=await prhFetch('/locum-state',{method:'POST',headers:{'Content-Type':'application/json','X-PRH-Request':'submit'},body:JSON.stringify({locums:[payload],version}),signal:AbortSignal.timeout(30000)});
       if(!container.isConnected)return;
       if(res.status===401||res.status===403){message('Session expired. Copy your selections before signing in again.',true);return}
+      if(res.status===400){message('Invalid or duplicate initials or availability. Check your selection.',true);return}
       if(res.status===409){message('Availability changed elsewhere. Your edits are still here. Leave and reopen Locum to reload before saving again.',true);return}
       if(!res.ok)throw Error();
       const rows=await res.json();if(rows.length!==1||!rows[0].updated_at)throw Error();
-      version=rows[0].updated_at;state.locums[index]=next;dirty=false;paint();message('Locum availability saved.');
+      version=rows[0].updated_at;state.locums[index]=next;dirty=availabilityDirty=false;paint();message('Locum availability saved.');
     }catch{message('Save not confirmed. Your edits are still here. Reopen Locum to check before retrying.',true)}
     finally{busy=false;onBusy(false);controls.forEach(c=>c.disabled=false)}
   }

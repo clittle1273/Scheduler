@@ -1,9 +1,12 @@
+import {archiveLocum,archiveLabel,validInitials} from './locum-labels.mjs';
+import {createEmailRecipients} from './recipients.mjs';
+import {createNotifier} from './notify.mjs';
 const base=Deno.env.get('SUPABASE_URL')
 const service=()=>({apikey:Deno.env.get('SUPABASE_SERVICE_ROLE_KEY'),Authorization:'Bearer '+Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')})
 const headers=service()
 const iso=d=>new Date(d+'T12:00Z').toISOString().slice(0,10)
 function project(row,pid){
- const ws=new Map(),calls={},ids=new Set([pid])
+ const ws=new Map(),calls={},callLabels={},callCredits={},ids=new Set([pid])
  const owner=id=>{
   if(!id)return ''
   if(typeof id!=='string'||!/^[\w .'-]{1,80}$/.test(id))throw Error()
@@ -12,17 +15,17 @@ function project(row,pid){
  const archives=row.archives?.length?row.archives:[row]
  for(const a of archives){
   for(const w of a.weeks||[]){
-   const start=iso(w.weekStart),service={}
+   const start=iso(w.weekStart),service={},labels={},credits={}
    for(const k of ['ICU','GIM','CAR1','CAR2','Nephro','Resp','OP1','OP2','OP3','Echo'])
-    if(Object.hasOwn(w.services,k))service[k]=owner(w.services[k])
-   ws.set(start,{start,service,weekend:owner(w.weekendOwner)})
+    if(Object.hasOwn(w.services,k)){const id=service[k]=owner(w.services[k]); labels[k]=archiveLabel(a,id);const l=archiveLocum(a,id);if(l)credits[k]=l.credit||null}
+   const weekend=owner(w.weekendOwner),l=archiveLocum(a,weekend);ws.set(start,{start,service,weekend,labels,credits,weekendLabel:archiveLabel(a,weekend),...(l?{weekendCredit:l.credit||null}:{})})
   }
-  for(const n of a.nightAssignments||[])calls[iso(n.date)]=owner(n.owner)
+  for(const n of a.nightAssignments||[]){const d=iso(n.date),id=calls[d]=owner(n.owner);callLabels[d]=archiveLabel(a,id);const l=archiveLocum(a,id);if(l)callCredits[d]=l.credit||null;else delete callCredits[d]}
  }
  const weeks=[...ws.values()].sort((a,b)=>a.start.localeCompare(b.start))
  for(const w of weeks)for(let i=0;i<7;i++){
   const d=new Date(Date.parse(w.start)+86400000*i).toISOString().slice(0,10)
-  if(i>=5)calls[d]=w.weekend
+  if(i>=5){calls[d]=w.weekend;callLabels[d]=w.weekendLabel;if(Object.hasOwn(w,'weekendCredit'))callCredits[d]=w.weekendCredit;else delete callCredits[d]}
   else calls[d]??=''
  }
  const periods=archives.map(a=>{
@@ -31,13 +34,14 @@ function project(row,pid){
   const start=a.start||list[0],end=a.end||new Date(Date.parse(list.at(-1))+6*86400000).toISOString().slice(0,10)
   return valid(start)&&valid(end)&&start<=end?{start,end}:null
  }).filter(Boolean).sort((a,b)=>a.start.localeCompare(b.start))
- return {weeks,calls,periods,people:[...ids].sort()}
+ return {weeks,calls,callLabels,callCredits,periods,people:[...ids].sort()}
 }
 const types=['vacation','no_call','no_icu_week','no_gim_week','weekends_off','nephro_week_request','resp_week_request']
 const endpoint=base + '/rest/v1/scheduler_state?id=eq.global_v2_20260630'
 const valid=v=>typeof v==='string'&&/^\d{4}-\d\d-\d\d$/.test(v)&&Number.isFinite(Date.parse(v))&&iso(v)===v
 const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Vancouver'}).format(new Date())
-const own=(list,pid)=>list.filter(r=>r.personId===pid&&types.includes(r.type)&&valid(r.startDate)&&valid(r.endDate)).map(r=>({a:r.startDate,b:r.endDate,type:types.indexOf(r.type),status:r.status==='denied'?'Denied':r.status==='approved'?'Approved':'Pending'})).sort((a,b)=>a.a.localeCompare(b.a))
+const requestId=r=>typeof r.id==='string'&&r.id.length>0&&r.id.length<=200?r.id:null
+const own=(list,pid)=>list.filter(r=>r.personId===pid&&types.includes(r.type)&&valid(r.startDate)&&valid(r.endDate)).map(r=>({id:requestId(r),a:r.startDate,b:r.endDate,type:types.indexOf(r.type),status:r.status==='denied'?'Denied':r.status==='approved'?'Approved':'Pending'})).sort((a,b)=>a.a.localeCompare(b.a))
 const reply=(body,status=200,type='text/plain')=>new Response(body,{status,headers:{'content-type':type,'cache-control':'private, no-store','x-content-type-options':'nosniff','referrer-policy':'no-referrer','content-security-policy':"default-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'" }})
 const json=x=>reply(JSON.stringify(x),200,'application/json')
 async function submit(req,headers,pid){
@@ -59,6 +63,30 @@ async function submit(req,headers,pid){
  const r=await fetch(endpoint+'&select=updated_at&updated_at=eq.'+encodeURIComponent(version),{method:'PATCH',redirect:'error',headers:{...headers,'Content-Type':'application/json',Prefer:'return=representation'},body:JSON.stringify({state,updated_at})})
  if(!r.ok)throw Error()
  const result=await r.json()
+ if(!result.length)return reply('changed',409)
+ if(result.length!==1||!result[0].updated_at)throw Error()
+ return json(own(state.requests,pid))
+}
+// Only the authenticated owner can remove a future request. Match the
+// displayed request exactly and preserve the existing optimistic write guard.
+async function cancelRequest(req,headers,pid){
+ const data=await req.json().catch(()=>null)
+ if(!data||Object.keys(data).sort().join()!=='a,b,id,type')return reply('',400)
+ const {id,a,b,type}=data
+ if(typeof id!=='string'||!id.length||id.length>200||!valid(a)||!valid(b)||a<=today()||b<a||!Number.isInteger(type)||!types[type])return reply('',400)
+ const current=await fetch(endpoint+'&select=updated_at,state',{headers,redirect:'error',method:'GET'})
+ if(!current.ok)throw Error()
+ const [{state,updated_at:version}]=await current.json()
+ if(!state?.physicians?.some(p=>p.id===pid)||!Array.isArray(state.requests)||!Number.isFinite(Date.parse(version)))throw Error()
+ const matches=state.requests.map((r,i)=>({r,i})).filter(({r})=>r.personId===pid&&requestId(r)===id)
+ if(matches.length!==1)return reply('changed',409)
+ const {r,i}=matches[0]
+ if(r.startDate!==a||r.endDate!==b||r.type!==types[type]||r.startDate<=today())return reply('changed',409)
+ state.requests.splice(i,1)
+ const updated_at=new Date(Math.max(Date.now(),Date.parse(version)+1)).toISOString()
+ const resp=await fetch(endpoint+'&select=updated_at&updated_at=eq.'+encodeURIComponent(version),{method:'PATCH',redirect:'error',headers:{...headers,'Content-Type':'application/json',Prefer:'return=representation'},body:JSON.stringify({state,updated_at})})
+ if(!resp.ok)throw Error()
+ const result=await resp.json()
  if(!result.length)return reply('changed',409)
  if(result.length!==1||!result[0].updated_at)throw Error()
  return json(own(state.requests,pid))
@@ -173,10 +201,10 @@ async function roster(data){
 }
 const locumServices=['ICU','GIM','CAR1','CAR2','Resp','Nephro','OP1','OP2','OP3']
 const locumFields=['id','generalLocum','coveringPhysician','weeklyCoverage','callDates','weekendDates']
-const availability=l=>Object.fromEntries(locumFields.map(k=>[k,l[k]]))
+const availability=l=>({...Object.fromEntries(locumFields.map(k=>[k,l[k]])),initials:validInitials(l.initials)?l.initials:''})
 const dow=d=>new Date(d+'T12:00Z').getUTCDay()
 function validAvailability(l,physicians){
- if(!l||Object.keys(l).sort().join(',')!==[...locumFields].sort().join(','))return false
+ if(!l||Object.keys(l).filter(k=>k!=='initials').sort().join(',')!==[...locumFields].sort().join(',')||Object.hasOwn(l,'initials')&&!validInitials(l.initials))return false
  if(typeof l.generalLocum!=='boolean'||typeof l.coveringPhysician!=='string'||(l.generalLocum?l.coveringPhysician!=='':!physicians.some(p=>p.id===l.coveringPhysician)))return false
  const dates=(a,f)=>Array.isArray(a)&&a.length<=2000&&a.every(d=>valid(d)&&f(dow(d)))&&new Set(a).size===a.length
  return dates(l.callDates,d=>d>=1&&d<=5)&&dates(l.weekendDates,d=>d===6)&&Array.isArray(l.weeklyCoverage)&&l.weeklyCoverage.length<=1000&&new Set(l.weeklyCoverage.map(w=>w?.weekStart)).size===l.weeklyCoverage.length&&l.weeklyCoverage.every(w=>w&&Object.keys(w).sort().join(',')==='services,weekStart'&&valid(w.weekStart)&&dow(w.weekStart)===1&&Array.isArray(w.services)&&w.services.length>0&&new Set(w.services).size===w.services.length&&w.services.every(s=>locumServices.includes(s)))
@@ -188,7 +216,7 @@ async function locumState(req,pid){
  if(!Array.isArray(state?.locums)||!Array.isArray(state?.physicians)||!Number.isFinite(Date.parse(version)))throw Error()
  if(req.method==='GET'){
   return json([{updated_at:version,admin:isAdmin(pid),state:{
-   locums:state.locums.map(l=>({...availability(l),name:String(l.name||l.id)})),
+   locums:state.locums.map(l=>({...availability(l),identityKey:l.identityKey||'',name:String(l.name||l.id)})),
    physicians:state.physicians.map(p=>({id:p.id,name:String(p.name||p.id)})),
    settings:{scheduleStart:state.settings?.scheduleStart,scheduleEnd:state.settings?.scheduleEnd}
   }}])
@@ -201,8 +229,9 @@ async function locumState(req,pid){
   const previous=state.locums.find(p=>p.id===l?.id)
   if(!previous||seen.has(l.id)||!validAvailability(l,state.physicians))return reply('',400)
   seen.add(l.id)
-  Object.assign(previous,availability(l))
+  const patch=availability(l);if(!Object.hasOwn(l,'initials'))delete patch.initials;else if(patch.initials!==previous.initials||patch.initials&&!previous.identityKey)patch.identityKey=patch.initials?crypto.randomUUID():'';Object.assign(previous,patch)
  }
+ const initials=state.locums.map(l=>l.initials).filter(Boolean);if(new Set(initials).size!==initials.length)return reply('Duplicate locum initials',400);
  const updated_at=new Date(Math.max(Date.now(),Date.parse(version)+1)).toISOString()
  const r=await fetch(endpoint+'&select=updated_at&updated_at=eq.'+encodeURIComponent(version),{method:'PATCH',redirect:'error',headers:{...headers,'Content-Type':'application/json',Prefer:'return=representation'},body:JSON.stringify({state,updated_at})})
  if(!r.ok)throw Error()
@@ -210,6 +239,10 @@ async function locumState(req,pid){
  return rows.length===1?json(rows):reply('changed',409)
 }
 
+const emailRecipients=createEmailRecipients({rest,reply,json,validEmail,digest:fingerprint,loadLocums:async()=>{const r=await fetch(endpoint+'&select=state',{headers,redirect:'error'});if(!r.ok)throw Error();const [row]=await r.json();return row.state.locums||[]}});
+const notifyPublication=createNotifier({rest,reply,json,digest:fingerprint,validEmail,env:k=>Deno.env.get(k),send:(...args)=>fetch(...args),loadState:async()=>{
+ const r=await fetch(endpoint+'&select=state',{headers,redirect:'error'});if(!r.ok)throw Error('Database unavailable');const rows=await r.json();if(rows.length!==1||!rows[0].state)throw Error('State unavailable');return rows[0].state;
+}});
 async function route(req){
  const path=new URL(req.url).pathname.replace(/^\/(?:functions\/v1\/)?prh-scheduler(?=\/)/,'')
  const key=path.match(/^\/feed\/([a-f0-9]{64})\.ics$/)?.[1]
@@ -229,6 +262,8 @@ async function route(req){
  const [session]=await rest(q+'&select=pid&expires=gt.'+enc(new Date().toISOString()))
  const pid=session?.pid
  if(!ids.includes(pid))return reply('',401)
+ if(post&&path==='/email-recipients')return isAdmin(pid)?emailRecipients(req,pid):reply('',403)
+ if(post&&path==='/publication-notify')return isAdmin(pid)?notifyPublication(req,pid):reply('',403)
  if(path==='/locum-state')return locumState(req,pid)
  if(path==='/admin-state')return isAdmin(pid)?dashboard(req):reply('',403)
  if(post&&path==='/members')return isAdmin(pid)?roster(await req.json()):reply('',403)
@@ -236,6 +271,7 @@ async function route(req){
   const [m]=await rest('prh_members?select=feed&pid=eq.'+pid)
   return m?json(base+'/functions/v1/prh-scheduler/feed/'+m.feed+'.ics'):reply('',401)
  }
+ if(post&&path==='/cancel-request')return req.headers.get('X-PRH-Profile')===pid?cancelRequest(req,headers,pid):reply('',409)
  if(post&&path==='/requests')return req.headers.get('X-PRH-Profile')===pid?submit(req,headers,pid):reply('',409)
  if(post||path!=='/published')return reply('',404)
  const r=await fetch(endpoint+'&select=archives:state-%3EpublishedArchives,weeks:state-%3EpublishedWeeks,nightAssignments:state-%3EpublishedNightManual,requests:state-%3Erequests',{headers,redirect:'error'})

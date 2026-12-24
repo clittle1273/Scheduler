@@ -2,6 +2,7 @@ const desktopLayout=window.matchMedia('(min-width: 960px)')
 const installedApp=window.matchMedia('(display-mode: standalone)')
 const showWebTools=()=>desktopLayout.matches&&!installedApp.matches&&navigator.standalone!==true
 'use strict';
+let callLabels={},callCredits={};
 const $=q=>document.querySelector(q), view=$('#view'), modal=$('#modal'),doctor=$('#doctor');
 const paths={Locum:'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M19 8v6M16 11h6',Home:'M3 10L12 3L21 10V21H15V14H9V21H3Z',Schedule:'M3 5H21V21H3ZM3 10H21M8 3V7M16 3V7M8 15H10M14 15H16',Call:'M21 14A9 9 0 0 1 10 3A9 9 0 1 0 21 14Z',Requests:'M7 5H4V22H20V5H17M8 3H16V7H8ZM8 13H16M8 17H13',Fairness:'M4 20V12M12 20V4M20 20V8',sun:'M12 7a5 5 0 1 0 .01 0M12 2V4M12 20V22M2 12H4M20 12H22M5 5L6 6M18 18L19 19M5 19L6 18M18 6L19 5',next:'M9 5L16 12L9 19',prev:'M15 5L8 12L15 19',export:'M12 2V15M7 10L12 15L17 10M4 15V21H20V15',service:'M10 3H14V10H21V14H14V21H10V14H3V10H10Z',plus:'M12 4V20M4 12H20'};
 const icon=k=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+paths[k]+'"/></svg>';
@@ -9,7 +10,7 @@ const tabs=['Home','Schedule','Call','Requests','Fairness','Locum'];let pid='';
 let canManage=false,email='',locked=false,signing=false,locumPanel=null
 const postLogin=(path,body)=>prhFetch(path,{method:'POST',headers:{'Content-Type':'application/json','X-PRH-Request':'submit'},body:JSON.stringify(body),signal:AbortSignal.timeout(20000)})
 function login(step=false,msg='',remember=false){
- locked=true;canManage=false;resetFairnessCredit();rq.lastPid='';mobileRq.lastPid='';rev++;pid='';ready=false;notice='';historyRows=[];weeks=[];months=[];dates=[];people=[];calls={};tab='Home';checked='';filter='schedule';desktopRequest=null;view.classList.remove('desktop-wide');doctor.textContent=''
+ locked=true;canManage=false;resetFairnessCredit();rq.lastPid='';mobileRq.lastPid='';rev++;pid='';ready=false;notice='';historyRows=[];weeks=[];months=[];dates=[];people=[];calls={};callLabels={};callCredits={};tab='Home';checked='';filter='schedule';desktopRequest=null;view.classList.remove('desktop-wide');doctor.textContent=''
  modal.close();modal.innerHTML='';$('footer').hidden=true
  view.innerHTML='<section class="signin"><div class="hero"><div class="eyebrow">PRH Internal Medicine</div><h2>'+(step?'Check your email':'Physician sign-in')+'</h2><p>'+(step?'Enter the numeric code from your latest PRH email.':'Use the email registered for your PRH schedule.')+'</p></div><form id="access" class="panel">'+(step?'<p id="dest"></p><label>Email code<input name="code" type="text" inputmode="numeric" required pattern="[0-9]{6,10}" maxlength="10" autocomplete="one-time-code"></label>':'<label>Email address<input required name="email" type="email" autocomplete="email" autocapitalize="none" spellcheck="false"></label>')+'<label style="display:flex;align-items:center;gap:10px;margin:16px 0 4px;font-weight:600"><input name="remember" type="checkbox" style="width:20px;height:20px;margin:0;flex:none;accent-color:#007366">Remember me for 30 days</label><p class="hint" style="margin:4px 0">Personal devices only. This includes admin access if you have it.</p><p id="problem" role="status" class="warn"></p><button class="primary wide" type="submit">'+(step?'Verify and sign in':'Email me a code')+'</button></form>'+(step?'<button class="link wide" id="back">Change email or request a new code</button>':'')+'</section>'
  const form=$('#access'),problem=$('#problem'),button=form.querySelector('button')
@@ -82,7 +83,7 @@ async function loadPublished(){
  if(r.status===401)return login();if(!r.ok)throw Error();
  const data=await r.json(),wk=weeks[wi]?.start,mo=months[mi];
  if(!Array.isArray(data.weeks)||!data.calls)throw Error();
- if(before!==rev)return;if(pid&&pid!==data.pid){location.reload();return}pid=data.pid;canManage=data.admin===true;doctor.textContent=pid;$('footer').hidden=false;historyRows=data.requests;({weeks,calls,people}=data);dates=Object.keys(calls).sort();months=[...new Set(dates.map(d=>d.slice(0,7)))];
+ if(before!==rev)return;if(pid&&pid!==data.pid){location.reload();return}pid=data.pid;canManage=data.admin===true;doctor.textContent=pid;$('footer').hidden=false;historyRows=data.requests;({weeks,calls,people}=data);callLabels=data.callLabels||{};callCredits=data.callCredits||{};dates=Object.keys(calls).sort();months=[...new Set(dates.map(d=>d.slice(0,7)))];
  wi=weeks.some(w=>w.start===wk)?weeks.findIndex(w=>w.start===wk):currentWeek();
  mi=months.includes(mo)?months.indexOf(mo):currentMonth();
  periods=data.periods||[];
@@ -144,7 +145,7 @@ function coverage(d){
  const weekend=day(d)===0||day(d)===6;
  const roles=weekend?[['Weekend call',week.weekend||calls[d]]]:
  [['ICU',week.service.ICU],['GIM',week.service.GIM],['Cardiology 1',week.service.CAR1],['Cardiology 2',week.service.CAR2],['Nephrology',week.service.Nephro],['Respirology',week.service.Resp],...['OP1','OP2','OP3','Echo'].filter(k=>k in week.service).map(k=>[names[k]||k,week.service[k]]),['Night call',calls[d]]];
- return '<section class="roster panel"><h2>Who’s on today?</h2><dl>'+roles.map(([role,id])=>'<div><dt>'+dutyIcon(role)+role+'</dt><dd class="'+(id===pid?'mine':'')+'">'+(id||'Unfilled')+'</dd></div>').join('')+'</dl></section>';
+ return '<section class="roster panel"><h2>Who’s on today?</h2><dl>'+roles.map(([role,id])=>'<div><dt>'+dutyIcon(role)+role+'</dt><dd class="'+(id===pid?'mine':'')+'">'+safe((role==='Night call'?callLabels[d]:role==='Weekend call'?week.weekendLabel:week.labels?.[Object.keys(names).find(k=>names[k]===role)||role])||id||'Unfilled')+'</dd></div>').join('')+'</dl></section>';
 }
 const monthStart=m=>m+'-01'
 const column=d=>(day(d)+6)%7
@@ -215,13 +216,13 @@ function pager(i,len,label){return '<div class="pager"><button aria-label="Previ
 function schedule(){
  const w=weeks[wi];
  return coverage(today)+title('Department','<button class="link" id="now">This week</button>')+pager(wi,weeks.length,span(w.start,add(w.start,6)))+
- '<div class="panel">'+Object.entries({...w.service,'Weekend call':w.weekend}).map(([k,v])=>'<div class="item">'+symbol(k)+'<strong>'+(names[k]||k)+'</strong><span class="end tag '+(v===pid?'mine':'')+'">'+(v===pid?'You · ':'')+(v||'Unfilled')+'</span></div>').join('')+'</div>'
+ '<div class="panel">'+Object.entries({...w.service,'Weekend call':w.weekend}).map(([k,v])=>'<div class="item">'+symbol(k)+'<strong>'+(names[k]||k)+'</strong><span class="end tag '+(v===pid?'mine':'')+'">'+(v===pid?'You · ':'')+safe((k==='Weekend call'?w.weekendLabel:w.labels?.[k])||v||'Unfilled')+'</span></div>').join('')+'</div>'
 }
 function calendar(){
  const start=months[mi]+'-01',last=new Date(Date.UTC(+start.slice(0,4),+start.slice(5,7),0)).getUTCDate();
  return title('Night call','<button class="link" id="now">This month</button>')+pager(mi,months.length,month(start))+'<div class="grid">'+
  'Mon Tue Wed Thu Fri Sat Sun'.split(' ').map(d=>'<strong>'+d+'</strong>').join('')+'<i></i>'.repeat((day(start)+6)%7)+
- Array.from({length:last},(_,i)=>{const d=add(start,i);return '<div class="'+(calls[d]===pid?'mine':day(d)%6===0?'wk':'')+(d===today?' today':'')+'">'+(i+1)+'<b>'+(calls[d]??'–')+'</b></div>'}).join('')+'</div><p class="hint">Teal marks your calls. A dash is outside published dates.</p><div class="panel">'+events(pid).filter(e=>e.type!=='service'&&e.b>=start&&e.a<=add(start,last-1)).map(row).join('')+'</div>'
+ Array.from({length:last},(_,i)=>{const d=add(start,i);return '<div class="'+(calls[d]===pid?'mine':day(d)%6===0?'wk':'')+(d===today?' today':'')+'">'+(i+1)+'<b>'+safe(callLabels[d]??calls[d]??'–')+'</b></div>'}).join('')+'</div><p class="hint">Teal marks your calls. A dash is outside published dates.</p><div class="panel">'+events(pid).filter(e=>e.type!=='service'&&e.b>=start&&e.a<=add(start,last-1)).map(row).join('')+'</div>'
 }
 function fairness(){
  if(!fairnessCredit){
@@ -238,8 +239,8 @@ function fairness(){
  const weekdayDates=dates.filter(d=>within(d)&&day(d)>0&&day(d)<6);
  const weekendWeeks=weeks.filter(w=>within(add(w.start,5)));
  return title('Fairness')+'<div class="fair-choice" role="group" aria-label="Fairness period"><button data-period="schedule" aria-pressed="'+(filter==='schedule')+'">This schedule</button><button data-period="year" aria-pressed="'+(filter==='year')+'">This year</button></div><p id="periodDates">'+range.start+' – '+range.end+'</p><div class="panel fair-table-wrap"><table class="fair-table"><thead><tr><th scope="col">Physician</th>'+services.map(k=>'<th scope="col" class="svc-'+k+'">'+k+'</th>').join('')+'<th scope="col">Weekday call</th><th scope="col" title="Included in weekday call">Fridays</th><th scope="col">Weekend call</th></tr></thead><tbody>'+fairnessCredit.physicians.map(p=>{
- const nights=weekdayDates.filter(d=>credit(calls[d])===p);
- return '<tr class="'+(p===pid?'mine':'')+'"><th scope="row">'+safe(p)+'</th>'+services.map(k=>'<td>'+serviceRows.filter(w=>credit(w.service[k])===p).length+'</td>').join('')+'<td>'+nights.length+'</td><td>'+nights.filter(d=>day(d)===5).length+'</td><td>'+weekendWeeks.filter(w=>credit(w.weekend)===p).length+'</td></tr>'
+ const nights=weekdayDates.filter(d=>(Object.hasOwn(callCredits,d)?callCredits[d]:credit(calls[d]))===p);
+ return '<tr class="'+(p===pid?'mine':'')+'"><th scope="row">'+safe(p)+'</th>'+services.map(k=>'<td>'+serviceRows.filter(w=>(Object.hasOwn(w.credits||{},k)?w.credits[k]:credit(w.service[k]))===p).length+'</td>').join('')+'<td>'+nights.length+'</td><td>'+nights.filter(d=>day(d)===5).length+'</td><td>'+weekendWeeks.filter(w=>(Object.hasOwn(w,'weekendCredit')?w.weekendCredit:credit(w.weekend))===p).length+'</td></tr>'
  }).join('')+'</tbody></table></div><p class="hint">Published assignments only. Weekday calls include Fridays. Weekends count once, on Saturday. Each service week counts on its start date. Includes locum assignments credited to the physician being covered. General locum assignments and drafts are excluded.</p>'
 }
 function download(){

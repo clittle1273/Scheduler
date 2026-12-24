@@ -18,11 +18,10 @@ window.PRHAccess={render:async function manage(container,onUnauthorized){
     box.className='member'
     const label=document.createElement('strong')
     label.textContent=row.pid+' · '+row.email;box.append(label)
-    for(const op of (row.pid==='JL'?['rotate']:['rotate','revoke'])){
+    if(row.pid!=='JL'){
      const b=document.createElement('button')
-     b.type='button';b.className='btn';b.textContent=op==='rotate'?'Reset calendar link':'Revoke access'
-     if(op==='revoke')b.classList.add('warn')
-     b.onclick=()=>{if(confirm((op==='rotate'?'Replace the subscription link for ':'Revoke app and calendar access for ')+row.pid+'? The old link will stop working.'))apply(op,{id:row.pid,email:row.email,added:row.added})}
+     b.type='button';b.className='btn warn';b.textContent='Revoke access'
+     b.onclick=()=>{if(confirm('Revoke app and calendar access for '+row.pid+'? The old link will stop working.'))apply('revoke',{id:row.pid,email:row.email,added:row.added})}
      box.append(b)
     }
     list.append(box)
