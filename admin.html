@@ -1,6 +1,6 @@
 <!doctype html>
 <html>
-<head><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-mMWkIfgCdnPtFF8RMA/vDQmtSWzAmG0v8ns5U9sTBnE=' 'sha256-paXBFCii2jRx3dHCHCrBpiYy3JrGoLCs8OraMfgc//o=' 'sha256-jvsFa9dS3cBoil0WRPuypIUVo1HkXjOAQpi4ZNS2UeA=' 'sha256-t8GnornlW3dfsB+qF/dOMOcidcJ2nCaalIeSqKFsaGs='; connect-src https://sptnpbtwlowhurtqhnqv.supabase.co; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'"><script src="./client.js?v=20261223c"></script><script src="./access.js?v=2"></script><script src="./notify.js?v=2"></script><script src="./email-recipients.js?v=1"></script><script src="./admin-controls.js?v=1"></script>
+<head><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-mMWkIfgCdnPtFF8RMA/vDQmtSWzAmG0v8ns5U9sTBnE=' 'sha256-paXBFCii2jRx3dHCHCrBpiYy3JrGoLCs8OraMfgc//o=' 'sha256-a+4BPG+Lq2lV0TSq3sqRiEDox7KPPRHC7XS+OJet13c=' 'sha256-t8GnornlW3dfsB+qF/dOMOcidcJ2nCaalIeSqKFsaGs='; connect-src https://sptnpbtwlowhurtqhnqv.supabase.co; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'"><script src="./client.js?v=20261223c"></script><script src="./access.js?v=2"></script><script src="./notify.js?v=2"></script><script src="./email-recipients.js?v=1"></script><script src="./admin-controls.js?v=1"></script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Admin Dashboard</title>
@@ -1666,6 +1666,179 @@ function assignMajorServices(state,weeks,availability,allWeeks=weeks){
     rotateThreeDates();
   }
 
+  // The four inpatient services are one workload category for recovery.
+  // Dates, rather than array indexes alone, carry the streak across drafts
+  // and calendar years. An actual locum assignment is not personal duty.
+  const INPATIENT_RECOVERY_SERVICES=['ICU','GIM','CAR1','CAR2'];
+  function inpatientDutyTimeline(state,weeks){
+    const dated=new Map([...publishedWeekHistory(state,weeks)].map(([d,{w}])=>[d,w]));
+    for(const w of weeks)dated.set(w.weekStart,w);
+    return [...dated.values()].sort((a,b)=>a.weekStart.localeCompare(b.weekStart));
+  }
+  function inpatientRecoveryIssues(state,weeks){
+    const active=new Set(weeks.map(w=>w.weekStart)),issues=[];
+    const timeline=inpatientDutyTimeline(state,weeks);
+    for(const p of state.physicians){
+      let run=0,prior='',first='',flagged=false;
+      for(const w of timeline){
+        if(!prior||Math.abs(daysBetween(w.weekStart,prior))!==7){run=0;flagged=false;}
+        prior=w.weekStart;
+        if(!INPATIENT_RECOVERY_SERVICES.some(k=>w.services?.[k]===p.id)){run=0;flagged=false;continue;}
+        if(!run)first=w.weekStart;
+        run++;
+        if(run>=5&&active.has(w.weekStart)&&!flagged){
+          issues.push({level:'warning',code:'inpatient-run',weekStart:w.weekStart,
+            message:p.id+' has '+run+' consecutive major service weeks since '+first+
+              ' (ICU/GIM/CAR1/CAR2). Prefer an outpatient break when coverage permits.'});
+          flagged=true;
+        }
+      }
+    }
+    return issues;
+  }
+  function spreadInpatientRuns(state,weeks,availability){
+    const major=INPATIENT_RECOVERY_SERVICES, op=OPTIONAL_OP_SERVICES;
+    const timeline=inpatientDutyTimeline(state,weeks), byDate=new Map(timeline.map((w,i)=>[w.weekStart,i]));
+    const consecutive=timeline.map((w,i)=>i>0&&Math.abs(daysBetween(w.weekStart,timeline[i-1].weekStart))===7);
+    const people=physicianMap(state);
+    // BB's ICU/Resp pairing is fixed by its special rule. Do not trade it.
+    const pool=state.physicians.filter(p=>p.id!=='BB'&&major.some(k=>canDoService(p,k)));
+    const series=Object.fromEntries(pool.map(p=>[p.id,timeline.map(w=>major.find(k=>w.services?.[k]===p.id)||'')]));
+    const originals=Object.fromEntries(pool.map(p=>[p.id,Object.fromEntries(major.map(k=>[k,weeks.filter(w=>w.services[k]===p.id).length]))]));
+    const counts=JSON.parse(JSON.stringify(originals));
+    const annual=new Map();
+    const yearBucket=year=>{
+      if(!annual.has(year))annual.set(year,Object.fromEntries(pool.map(p=>[p.id,Object.fromEntries(major.map(k=>[k,0]))])));
+      return annual.get(year);
+    };
+    for(const [d,{w,a}] of publishedWeekHistory(state,weeks)){
+      const tally=yearBucket(d.slice(0,4));
+      for(const k of major){const id=archiveCredit(state,a,w.services?.[k]);if(tally[id])tally[id][k]++;}
+    }
+    for(const w of weeks){
+      const tally=yearBucket(w.weekStart.slice(0,4));
+      for(const k of major){const id=targetPhysicianIdForAssignment(state,w.services[k]);if(tally[id])tally[id][k]++;}
+    }
+    const weight=(id,k)=>fairnessWeight(people[id],k==='ICU'?'icu':'service');
+    const yearDelta=(a)=>{
+      const {w,p,q,k}=a,tally=yearBucket(w.weekStart.slice(0,4));
+      return (2*tally[q][k]+1)/weight(q,k)+(-2*tally[p][k]+1)/weight(p,k);
+    };
+
+    function cost(id){
+      const seq=series[id];let run=0,streak=0,acute=0,car2=0;
+      const endRun=()=>{streak+=Math.pow(Math.max(0,run-4),3)*3+Math.pow(Math.max(0,run-3),2);run=0;};
+      for(let i=0;i<seq.length;i++){
+        if(!consecutive[i])endRun();
+        if(seq[i])run++;else endRun();
+        if(consecutive[i]&&['ICU','GIM'].includes(seq[i])&&['ICU','GIM'].includes(seq[i-1]))acute++;
+        if(consecutive[i]&&seq[i]==='CAR2'&&seq[i-1]==='CAR2')car2++;
+      }
+      endRun();return {streak,acute,car2};
+    }
+    const move=(a)=>{const {w,k,clinic,p,q,i}=a;w.services[k]=q;w.services[clinic]=p;series[p][i]='';series[q][i]=k;counts[p][k]--;counts[q][k]++;const tally=yearBucket(w.weekStart.slice(0,4));tally[p][k]--;tally[q][k]++;};
+    const trial=(a,b,c)=>{
+      const moves=[a,b,c].filter(Boolean),ids=[...new Set(moves.flatMap(m=>[m.p,m.q]))];
+      const sum=()=>ids.reduce((r,id)=>{const x=cost(id);return {streak:r.streak+x.streak,acute:r.acute+x.acute,car2:r.car2+x.car2};},{streak:0,acute:0,car2:0});
+      const before=sum();
+      for(const m of moves){series[m.p][m.i]='';series[m.q][m.i]=m.k;}
+      const after=sum();
+      for(const m of moves){series[m.p][m.i]=m.k;series[m.q][m.i]='';}
+      if(after.acute>before.acute||after.car2>before.car2)return -Infinity;
+      const gain=before.streak-after.streak;
+      if(b){
+        if(a.k===b.k)return gain;
+        const deltas=new Map();
+        for(const m of moves){
+          for(const [id,d] of [[m.p,-1],[m.q,1]]){
+            const key=id+':'+m.k;
+            deltas.set(key,(deltas.get(key)||0)+d);
+          }
+        }
+        const tally=yearBucket(a.w.weekStart.slice(0,4));
+        let variance=0;
+        for(const [key,d] of deltas){
+          const [id,k]=key.split(':');
+          if(Math.abs(counts[id][k]+d-originals[id][k])>1)return -Infinity;
+          variance+=(2*tally[id][k]*d+d*d)/weight(id,k);
+        }
+        // An exchange between two service categories keeps combined major
+        // duties exactly equal; don't accept annual quota drift.
+        return variance<=1.01?gain-1:-Infinity;
+      }
+      const {p,q,k}=a;
+      const t=yearBucket(a.w.weekStart.slice(0,4));
+      const total=id=>major.reduce((n,j)=>n+t[id][j],0);
+      const draftDelta=id=>major.reduce((n,j)=>n+counts[id][j]-originals[id][j],0);
+      const totalDelta=(2*total(q)+1)/fairnessWeight(people[q],'service')+
+        (-2*total(p)+1)/fairnessWeight(people[p],'service');
+      if(totalDelta>1.01||Math.abs(draftDelta(p)-1)>1||Math.abs(draftDelta(q)+1)>1||
+        yearDelta(a)>1.01||Math.abs(counts[p][k]-1-originals[p][k])>1||
+        Math.abs(counts[q][k]+1-originals[q][k])>1)return -Infinity;
+      return gain-2;
+    };
+    const options=()=>{
+      const out=[];
+      for(const w of weeks){
+        if(w.locked)continue;
+        const i=byDate.get(w.weekStart);
+        for(const k of major){
+          const p=w.services[k];if(!series[p]||w.pinnedServices?.[k])continue;
+          for(const clinic of op){
+            const q=w.services[clinic];
+            if(!series[q]||p===q||w.pinnedServices?.[clinic])continue;
+            if(!canDoService(people[q],k)||!canDoService(people[p],clinic)||
+              !availability[q]?.[w.weekStart]?.serviceAvailable||!availability[p]?.[w.weekStart]?.serviceAvailable||
+              isBlockedForServiceRequest(availability,q,w.weekStart,k))continue;
+            out.push({w,k,clinic,p,q,i});
+          }
+        }
+      }
+      return out;
+    };
+    // Bound the amount of work even for unusually long user-generated ranges.
+    for(let pass=0;pass<Math.min(weeks.length*2,64);pass++){
+      let best=null,score=0;
+      const moves=options();
+      const index=new Map();
+      for(const a of moves){const key=[a.p,a.q,a.k].join(':');if(!index.has(key))index.set(key,[]);index.get(key).push(a);const any=[a.p,a.q].join(':');if(!index.has(any))index.set(any,[]);index.get(any).push(a);}
+      for(const a of moves){
+        const run=cost(a.p).streak;
+        if(!run)continue;
+        const single=trial(a,null);
+        if(single>score){best=[a];score=single;}
+        for(const b of index.get([a.q,a.p].join(':'))||[]){
+          if(a.i===b.i||a.i>b.i)continue;
+          // Do not move a duty quota between annual fairness buckets.
+          if(a.w.weekStart.slice(0,4)!==b.w.weekStart.slice(0,4))continue;
+          const pair=trial(a,b);
+          if(pair>score){best=[a,b];score=pair;}
+        }
+      }
+      // If a two-date local minimum remains, rotate the same service
+      // among three doctors on distinct dates; yearly quotas stay exact.
+      if(!best&&weeks.length<=26){
+        for(const a of moves){
+          if(!cost(a.p).streak)continue;
+          const y=a.w.weekStart.slice(0,4);
+          for(const r of pool){
+            if(r.id===a.p||r.id===a.q)continue;
+            for(const b of index.get([a.q,r.id,a.k].join(':'))||[]){
+              if(b.i===a.i||b.w.weekStart.slice(0,4)!==y)continue;
+              for(const c of index.get([r.id,a.p,a.k].join(':'))||[]){
+                if(c.i===a.i||c.i===b.i||c.w.weekStart.slice(0,4)!==y)continue;
+                const gain=trial(a,b,c);
+                if(gain>score){best=[a,b,c];score=gain;}
+              }
+            }
+          }
+        }
+      }
+      if(!best)break;
+      for(const a of best)move(a);
+    }
+  }
+
   function assignWeekendOwners(state, weeks, availability, mode=0){
     // Count each earlier published weekend once, even when generating short drafts.
     const history = archivedWeekends(state,weeks);
@@ -1758,6 +1931,87 @@ function assignMajorServices(state,weeks,availability,allWeeks=weeks){
         reliefFor(week);
       }
     });
+    // If greedy/short-chain placement leaves a hole, solve the whole
+    // flexible weekend block with bounded backtracking. Fixed assignments,
+    // published months, requests, rest and boundary restrictions remain fixed.
+    if(weeks.length<=26&&weeks.some(w=>!w.weekendOwner&&!w.locked&&!w.pinnedServices?.Weekend)){
+      const flexible=weeks.filter(w=>!w.locked&&!w.pinnedServices?.Weekend&&
+        (!w.weekendOwner||isPhysicianId(state,w.weekendOwner)));
+      const prior=new Map(flexible.map(w=>[w,w.weekendOwner]));
+      const slots=new Set(flexible);
+      for(const w of flexible)w.weekendOwner='';
+      let nodes=0;
+      const permitted=(w,p)=>allowed(p,w)&&![...history].some(([date,id])=>id===p.id&&monthKey(date)===monthKey(w.weekendStart))&&
+        !weeks.some(o=>o!==w&&o.weekendOwner===p.id&&monthKey(o.weekendStart)===monthKey(w.weekendStart));
+      const search=()=>{
+        if(!slots.size)return true;
+        if(++nodes>12000)return false;
+        let target=null,options=null;
+        for(const w of slots){
+          const list=state.physicians.filter(p=>permitted(w,p));
+          if(!list.length)return false;
+          if(!options||list.length<options.length){target=w;options=list;}
+        }
+        const store=weekendStore(target.weekendStart);
+        options.sort((a,b)=>Number(b.id===prior.get(target))-Number(a.id===prior.get(target))||
+          (currentScore(store,a.id,'weekend')+.5/fairnessWeight(a,'weekend'))-
+          (currentScore(store,b.id,'weekend')+.5/fairnessWeight(b,'weekend'))||a.id.localeCompare(b.id));
+        slots.delete(target);
+        for(const p of options){
+          target.weekendOwner=p.id;
+          if(search())return true;
+          target.weekendOwner='';
+          if(nodes>12000)break;
+        }
+        slots.add(target);
+        return false;
+      };
+      if(!search())for(const [w,id] of prior)w.weekendOwner=id;
+    }
+  }
+
+  // An uncovered weekend may be caused solely by next Monday's ICU/GIM
+  // pairing. If so, interchange two existing major assignments next week
+  // and cover the weekend, without adding clinical duty or relaxing rest.
+  function repairWeekendServiceGap(state,weeks,availability){
+    const archive=archivedWeekends(state,weeks),byId=physicianMap(state);
+    const reserved=new Map();
+    for(const a of publishedSources(state))for(const n of a.nightAssignments||[])if(n.date>weeks.at(-1)?.weekendEnd)reserved.set(n.date,n.owner);
+    for(const n of state.draftNightManual||[])if(n.owner&&weeks.some(w=>w.locked&&w.weekStart===n.weekStart))reserved.set(n.date,n.owner);
+    for(let i=0;i<weeks.length-1;i++){
+      const w=weeks[i],next=weeks[i+1];
+      if(w.weekendOwner||w.locked||w.pinnedServices?.Weekend||next.locked||Math.abs(daysBetween(w.weekStart,next.weekStart))!==7)continue;
+      const actual=[...archive,...weeks.map(x=>[x.weekendStart,x.weekendOwner])];
+      const options=[];
+      for(const k of ['ICU','GIM']){
+        const id=next.services[k],p=byId[id];
+        if(!p?.weekendEligible||id==='BB'||next.pinnedServices?.[k]||
+           hasVacation(state,id,w.weekStart,w.weekendEnd)||hasRequest(state,id,'weekends_off',w.weekendStart,w.weekendEnd)||
+           hasRequest(state,id,'no_call',w.weekendStart,w.weekendEnd)||
+           actual.some(([d,owner])=>owner===id&&(monthKey(d)===monthKey(w.weekendStart)||Math.abs(daysBetween(d,w.weekendStart))<21))||
+           [-2,-1,2,3].some(offset=>reserved.get(iso(addDays(parseDate(w.weekendStart),offset)))===id))continue;
+        for(const j of ['CAR1','CAR2']){
+          const q=next.services[j];
+          if(!byId[q]||q===id||q==='BB'||next.pinnedServices?.[j]||
+            !canDoService(p,j)||!canDoService(byId[q],k)||
+            !availability[id]?.[next.weekStart]?.serviceAvailable||!availability[q]?.[next.weekStart]?.serviceAvailable||
+            isBlockedForServiceRequest(availability,id,next.weekStart,j)||isBlockedForServiceRequest(availability,q,next.weekStart,k))continue;
+          options.push({id,q,k,j});
+        }
+      }
+      if(!options.length)continue;
+      // Rank the rare coverage repair by the FTE-weighted annual service balance.
+      const year=next.weekStart.slice(0,4),counts=Object.create(null);
+      const tally=(id,k)=>{if(id)(counts[id]??={})[k]=(counts[id]?.[k]||0)+1;};
+      for(const [d,{w:a,a:record}] of publishedWeekHistory(state,weeks))if(d.startsWith(year))
+        for(const k of INPATIENT_RECOVERY_SERVICES)tally(archiveCredit(state,record,a.services?.[k]),k);
+      for(const a of weeks)if(a.weekStart.startsWith(year))for(const k of INPATIENT_RECOVERY_SERVICES)tally(targetPhysicianIdForAssignment(state,a.services[k]),k);
+      const score=o=>[[o.id,o.k,-1],[o.id,o.j,1],[o.q,o.j,-1],[o.q,o.k,1]].reduce((n,[id,k,d])=>
+        n+(2*(counts[id]?.[k]||0)*d+d*d)/fairnessWeight(byId[id],k==='ICU'?'icu':'service'),0);
+      options.sort((a,b)=>score(a)-score(b)||a.id.localeCompare(b.id));
+      const {id,q,k,j}=options[0];
+      next.services[k]=q;next.services[j]=id;w.weekendOwner=id;
+    }
   }
 
   function nightAssignmentsMap(nights){ return Object.fromEntries((nights||[]).map(n => [n.date, n.owner])); }
@@ -2095,6 +2349,49 @@ function assignMajorServices(state,weeks,availability,allWeeks=weeks){
       }
       if(hole.owner){flexible.push(hole);(parseDate(hole.date).getDay()===5?fri:others).push(hole);}
     }
+    // Try a bounded multi-date augmenting chain for any remaining weekday
+    // call gap. No relaxation of the ordinary hard rules; intermediate edits
+    // are undone on failure, and locums/locked weeks never move.
+    if(weeks.length<=26)for(const hole of out.filter(n=>!n.weekend&&!n.owner&&!byStart.get(n.weekStart).locked)){
+      const candidates=out.filter(n=>!n.weekend&&doctors[n.owner]&&!byStart.get(n.weekStart).locked);
+      const before=new Map([...candidates,hole].map(n=>[n,n.owner]));
+      const path=new Set([hole]);let nodes=0;
+      const setOwner=(n,id)=>{
+        const old=n.owner;
+        for(const [obj,suffix] of [[perMonth,monthKey(n.date)],[perWeek,n.weekStart]]){
+          if(old)obj[old+':'+suffix]=(obj[old+':'+suffix]||0)-1;
+          if(id)obj[id+':'+suffix]=(obj[id+':'+suffix]||0)+1;
+        }
+        n.owner=id;
+        if(id)map[n.date]=id;else delete map[n.date];
+        if(dayIndex(n.date)===4){if(id)fridayBookings.set(n.date,id);else fridayBookings.delete(n.date);}
+      };
+      const fill=(n,depth)=>{
+        if(++nodes>1800)return '';
+        const direct=reliefCandidates(n)[0];
+        if(direct){setOwner(n,direct.id);return direct.id;}
+        if(!depth)return '';
+        const nearby=candidates.filter(a=>a.owner&&!path.has(a)).sort((a,b)=>Math.abs(daysBetween(a.date,n.date))-Math.abs(daysBetween(b.date,n.date)));
+        for(const a of nearby){
+          if(nodes>1800)break;
+          const id=a.owner;setOwner(a,'');
+          if(canAssign(doctors[id],n)){
+            setOwner(n,id);path.add(a);
+            const gained=fill(a,depth-1);
+            if(gained)return gained;
+            path.delete(a);setOwner(n,'');
+          }
+          setOwner(a,id);
+        }
+        return '';
+      };
+      const gained=fill(hole,3);
+      if(gained){
+        for(const [n,old] of before)if(old!==n.owner){chargeDay(n.date,old,-1);chargeDay(n.date,n.owner,1);}
+        chargeNight(hole.date,gained);
+        flexible.push(hole);(dayIndex(hole.date)===4?fri:others).push(hole);
+      }
+    }
     // Lexicographic recovery objective: avoid Friday first, then avoid a
     // post-weekend call altogether, then balance Wednesday and Thursday.
     // Swaps preserve every physician's total calls and hard constraints.
@@ -2181,6 +2478,48 @@ function assignMajorServices(state,weeks,availability,allWeeks=weeks){
         if(best){swap(a,best,afterSwap(a,best));changed=true;}
       }
       if(!changed)break;
+    }
+    // Physical rolling load, not credited locum workload. Preserve totals,
+    // weekday type, Fridays, recovery and every existing hard constraint.
+    if(weeks.length<=26){
+      const dayNumber=d=>Math.floor(Date.parse(d+'T00:00:00Z')/86400000);
+      const firstDay=dayNumber(weeks[0].weekStart)-29,lastDay=dayNumber(weeks.at(-1).weekendEnd)+29;
+      const physical=new Map();
+      for(const n of history.values())if(!n.weekend&&n.owner&&dayNumber(n.date)>=firstDay&&dayNumber(n.date)<=lastDay)physical.set(n.date,n.owner);
+      for(const n of out)if(!n.weekend&&n.owner)physical.set(n.date,n.owner);
+      const dayLists=Object.create(null);
+      for(const [d,id] of physical)(dayLists[id]??=[]).push(dayNumber(d));
+      const rollCost=(id,from=null,to=null)=>{
+        let dates=(dayLists[id]||[]).filter(d=>d!==from);
+        if(to!==null)dates.push(to);
+        dates.sort((a,b)=>a-b);
+        let cost=0,j=0;
+        const target=4*fairnessWeight(doctors[id],'night');
+        for(let i=0;i<dates.length;i++){
+          while(dates[i]-dates[j]>29)j++;
+          const excess=Math.max(0,i-j+1-target);
+          cost+=excess*excess;
+        }
+        return cost;
+      };
+      const choices=others.filter(n=>doctors[n.owner]?.nightEligible);
+      for(let pass=0;pass<4;pass++){
+        let best=null,bestGain=.01;
+        const costs=Object.fromEntries(state.physicians.map(p=>[p.id,rollCost(p.id)]));
+        for(let i=0;i<choices.length;i++)for(let j=i+1;j<choices.length;j++){
+          const a=choices[i],b=choices[j];
+          if(a.owner===b.owner||dayIndex(a.date)!==dayIndex(b.date)||a.date.slice(0,4)!==b.date.slice(0,4))continue;
+          const x=dayNumber(a.date),y=dayNumber(b.date);
+          const improvement=costs[a.owner]+costs[b.owner]-rollCost(a.owner,x,y)-rollCost(b.owner,y,x);
+          if(improvement<=bestGain||!canMove(a,b)||!canMove(b,a)||compareRecovery(afterSwap(a,b),recoveryCounts)>0)continue;
+          best=[a,b,x,y];bestGain=improvement;
+        }
+        if(!best)break;
+        const [a,b,x,y]=best;
+        dayLists[a.owner]=dayLists[a.owner].filter(d=>d!==x).concat(y);
+        dayLists[b.owner]=dayLists[b.owner].filter(d=>d!==y).concat(x);
+        swap(a,b,afterSwap(a,b));
+      }
     }
     return out.sort((a,b)=>a.date.localeCompare(b.date));
   }
@@ -2377,12 +2716,29 @@ function assignMajorServices(state,weeks,availability,allWeeks=weeks){
       weekdayWeekCounts[wk] = (weekdayWeekCounts[wk]||0)+1;
     });
 
+    issues.push(...inpatientRecoveryIssues(state,weeks));
+    const rollingDates=new Map();
+    for(const a of publishedSources(state))for(const n of a.nightAssignments||[])if(!n.weekend)rollingDates.set(n.date,n.owner);
+    for(const n of nights)if(!n.weekend)rollingDates.set(n.date,n.owner);
+    const activeDates=new Set(nights.map(n=>n.date));
+    for(const p of state.physicians.filter(p=>p.nightEligible)){
+      const dates=[...rollingDates].filter(([,id])=>id===p.id).map(([d])=>d).sort();
+      const cap=Math.ceil(5*fairnessWeight(p,'night'));let j=0,flag=false;
+      for(let i=0;i<dates.length;i++){
+        while(Math.abs(daysBetween(dates[i],dates[j]))>29)j++;
+        if(i-j+1<=cap)flag=false;
+        else if(activeDates.has(dates[i])&&!flag){
+          issues.push({level:'warning',code:'rolling-call-load',date:dates[i],
+            message:p.id+' has '+(i-j+1)+' weekday calls within 30 days ('+dates[j]+' to '+dates[i]+'). Review workload.'});flag=true;
+        }
+      }
+    }
     Object.entries(weekdayMonthCounts).forEach(([k,v]) => { if(v > 4) issues.push({ level:'error', code:'call-limits-exceeded', message:`${k} exceeds 4 weekday calls per month` }); });
     Object.entries(weekdayWeekCounts).forEach(([k,v]) => { if(v > 2) issues.push({ level:'error', code:'call-limits-exceeded', message:`${k} exceeds 2 weekday calls per week` }); });
     return issues;
   }
 
-  function generateScheduleAttempt(state, startDate, endDate, weekendMode, fridayMode){
+  function generateScheduleAttempt(state, startDate, endDate, weekendMode, fridayMode, recoveryMode=1){
     const weeks = getWeeks(startDate, endDate);
     const availability = buildAvailability(state, weeks);
     applyPinnedAssignments(state, weeks, availability);
@@ -2402,7 +2758,9 @@ function assignMajorServices(state,weeks,availability,allWeeks=weeks){
     }
     for(const part of dateYearGroups(weeks)) assignMajorServices(state,part,availability,weeks);
     for(const part of dateYearGroups(weeks)) balanceCar2(state,part,availability,weeks);
+    if(recoveryMode)spreadInpatientRuns(state,weeks,availability);
     assignWeekendOwners(state, weeks, availability, weekendMode);
+    repairWeekendServiceGap(state,weeks,availability);
     // A stale pin must never override an absolute service block.
     enforceHardNoGimNoIcuBlocks(state, weeks, availability);
     const nights = assignWeekdayNights(state, weeks, availability, fridayMode);
@@ -2455,6 +2813,18 @@ function assignMajorServices(state,weeks,availability,allWeeks=weeks){
       const candidate=generateScheduleAttempt(state,startDate,endDate,...modes[i]),next=draftAllocationScore(state,candidate);
       const diff=next.findIndex((n,j)=>Math.abs(n-score[j])>1e-8);
       if(diff>=0&&next[diff]<score[diff]){best=candidate;score=next;}
+    }
+    // Coverage outranks recovery preferences. If all optimized layouts
+    // leave a call hole, try the original service allocation without recovery
+    // exchanges; never replace a fully covered draft with an uncovered one.
+    if(score[0]||score[1]){
+      for(const [wm,fm] of modes){
+        const candidate=generateScheduleAttempt(state,startDate,endDate,wm,fm,0);
+        const next=draftAllocationScore(state,candidate);
+        const diff=next.findIndex((n,j)=>Math.abs(n-score[j])>1e-8);
+        if(diff>=0&&next[diff]<score[diff]){best=candidate;score=next;}
+        if(!score[0]&&!score[1])break;
+      }
     }
     return best;
   }
