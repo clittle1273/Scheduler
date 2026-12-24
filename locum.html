@@ -1,6 +1,6 @@
 <!doctype html>
 <html>
-<head><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-YlmZ10pFEd7vYh6N9MThSQ9FEgClAd+qg5jHbovuB2E=' 'sha256-R/XUanCGGO0IcIl20rzVVE5oQOiobyphkjooX84bRZU=' 'sha256-e9pEjeIgBUa760l9lnDmE9krWR9r2NpU7ygWMsjimqc=' 'sha256-nJhKEBQVFssINxaKo9oTSLwWL49hPogN/7V/te9m828='; connect-src https://sptnpbtwlowhurtqhnqv.supabase.co; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'"><script src="./client.js?v=20261223c"></script>
+<head><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-mMWkIfgCdnPtFF8RMA/vDQmtSWzAmG0v8ns5U9sTBnE=' 'sha256-paXBFCii2jRx3dHCHCrBpiYy3JrGoLCs8OraMfgc//o=' 'sha256-hSkd860hhSLI026PgTCgV5HNJ7zSTt0Yki47brwgKfM=' 'sha256-x3RTZ6jLVoxQqnU3aJXcQ+9wLuH8SOHI4/opYsKVTI4='; connect-src https://sptnpbtwlowhurtqhnqv.supabase.co; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'"><script src="./client.js?v=20261223c"></script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Locum availability</title>
@@ -297,7 +297,7 @@ thead .service-Weekend{background:var(--svc-weekend)!important}
 #rq .rq-grid .rq-tag{font-size:10px}
 }
 </style>
-<script src="./supabase.js?v=locum1"></script>
+<script src="./supabase.js?v=locuminitials2"></script>
 <link rel="stylesheet" href="./scheduler.css"><style>body[data-page=locum] .side-footer{display:flex;flex-wrap:wrap;gap:16px;color:white}body[data-page=locum] .side-footer a{padding:8px 0;text-decoration:underline}body[data-page=locum] .sidebar .side-footer{margin-top:12px}</style>
 <style>.service-header .duty-icon{display:block;margin:0 auto 3px}.day-note .duty-icon{width:14px;height:14px;margin-right:3px}.agenda-duty .duty-icon{margin-right:3px}</style>
 <style>.fair-choice{display:flex;background:#edf3f7;border-radius:12px;padding:4px;gap:4px;width:min(100%,370px);box-sizing:border-box}.fair-choice button{flex:1;min-height:40px;border:none;border-radius:9px;background:transparent;color:#40576c;font:600 14px system-ui;padding:6px;cursor:pointer;justify-content:center}.fair-choice button[aria-pressed=true]{background:#164961;color:white}#periodDates{font-size:13px;color:#496172;margin:10px 0 16px}</style><style>
@@ -355,7 +355,7 @@ function exportNightExcel(){
   const storedMonth = window.AppPrefs.get('adminNightMonth') || '';
   const activeMonth = months.includes(storedMonth) ? storedMonth : (months[0] || '');
   const visible = nights.filter(n => n.date.startsWith(activeMonth));
-  const people = Object.fromEntries([...(state?.physicians || []), ...(state?.locums || [])].map(p => [p.id, p.name || p.id]));
+  const people = Object.fromEntries([...(state?.physicians || []), ...(state?.locums || [])].map(p => [p.id, p.initials?p.initials+' (L)':p.name || p.id]));
   const rows = [["Date","Owner","Type"]].concat(
     visible.map(n => [
       n.date || "",
@@ -707,7 +707,7 @@ function exportMasterPDF(){
       state.publishHistory = state.publishHistory || [];
       state.publishHistory.push({ id: archiveId, publishedAt: now, start, end, fairnessSummary: deepClone(fairnessSummary) });
       state.publishedArchives = state.publishedArchives || [];
-      state.publishedArchives.push({ weekendExceptions:deepClone(exceptions), id: archiveId, publishedAt: now, start, end, weeks: deepClone(state.draftWeeks || []), nightAssignments: deepClone(state.draftNightManual || []) });
+      state.publishedArchives.push({ weekendExceptions:deepClone(exceptions), locumIdentities:state.locums.map(l=>({id:l.id,initials:/^[A-Z]{2,5}$/.test(l.initials||'')?l.initials:'',identityKey:l.identityKey||'',credit:l.generalLocum?null:l.coveringPhysician||null})), id: archiveId, publishedAt: now, start, end, weeks: deepClone(state.draftWeeks || []), nightAssignments: deepClone(state.draftNightManual || []) });
       state.currentPublishedArchiveId = archiveId;
       state.metadata.lastPublishedAt = now;
       return state;
@@ -785,7 +785,7 @@ function exportNightExcel(){
   const state = window.AppState && window.AppState.loadState ? window.AppState.loadState() : null;
   const nights = (state && state.draftNightManual) ? state.draftNightManual : [];
   if(!nights.length) return alert("No night call calendar found");
-  const people = Object.fromEntries([...(state?.physicians || []), ...(state?.locums || [])].map(p => [p.id, p.name || p.id]));
+  const people = Object.fromEntries([...(state?.physicians || []), ...(state?.locums || [])].map(p => [p.id, p.initials?p.initials+' (L)':p.name || p.id]));
   const rows = [["Date","Owner","Type"]].concat(
     nights.map(n => [
       n.date || "",
@@ -1811,7 +1811,7 @@ function assignMajorServices(state, weeks, availability){
     const dates=new Map(), totals={};
     const archives=state.publishedArchives?.length ? state.publishedArchives : [{nightAssignments:state.publishedNightManual}];
     for(const n of nights || []) dates.set(n.date,n.owner);
-    for(const a of archives) for(const n of a.nightAssignments || []) dates.set(n.date,n.owner);
+    for(const a of archives) for(const n of a.nightAssignments || []){const l=a.locumIdentities?.find(x=>x.id===n.owner);dates.set(n.date,l?l.credit||'':n.owner)}
     for(const [date,owner] of dates){
       if(!owner || date<start || date>end || parseDate(date).getDay()!==5) continue;
       const id=targetPhysicianIdForAssignment(state,owner);
@@ -2345,7 +2345,7 @@ function exportNightExcel(){
   const state = window.AppState && window.AppState.loadState ? window.AppState.loadState() : null;
   const nights = (state && state.draftNightManual) ? state.draftNightManual : [];
   if(!nights.length) return alert("No night call calendar found");
-  const people = Object.fromEntries([...(state?.physicians || []), ...(state?.locums || [])].map(p => [p.id, p.name || p.id]));
+  const people = Object.fromEntries([...(state?.physicians || []), ...(state?.locums || [])].map(p => [p.id, p.initials?p.initials+' (L)':p.name || p.id]));
   const rows = [["Date","Owner","Type"]].concat(
     nights.map(n => [
       n.date || "",
@@ -2419,7 +2419,7 @@ function exportMasterPDF(){
   function fmtDateTime(v){ if(!v) return 'Not yet'; try{return new Date(v).toLocaleString();}catch(e){return v;} }
   function fmtDate(v){ if(!v) return ''; try{return new Date(v+'T12:00:00').toLocaleDateString(undefined,{month:'short',day:'numeric'});}catch(e){return v;} }
   function safe(str){ return String(str ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
-  function peopleMap(state){ return Object.fromEntries([...state.physicians, ...state.locums].map(p => [p.id,p])); }
+  function peopleMap(state){ return Object.fromEntries([...state.physicians, ...state.locums].map(p => [p.id,p.type==='locum'&&p.initials?{...p,name:p.initials+' (L)'}:p])); }
   function physicianMap(state){ return Object.fromEntries(state.physicians.map(p => [p.id,p])); }
   function badge(text, cls=''){ return `<span class="badge ${cls}">${safe(text)}</span>`; }
   
@@ -3154,7 +3154,8 @@ function chipForOwner(state, ownerId, kind=''){
     for(const archive of state.publishedArchives || []){
       if(!archive.weeks?.length) continue;
       snapshots.add(archive.id);
-      collect(archive.weeks,archive.nightAssignments);
+      const credit=id=>{const l=archive.locumIdentities?.find(x=>x.id===id);return l?l.credit||'':id};
+      collect((archive.weeks||[]).map(w=>({...w,services:Object.fromEntries(Object.entries(w.services||{}).map(([k,v])=>[k,credit(v)])),weekendOwner:credit(w.weekendOwner)})),(archive.nightAssignments||[]).map(n=>({...n,owner:credit(n.owner)})));
     }
     // Older archives sometimes retain only totals. Never prorate those.
     for(const h of state.publishHistory || []){
@@ -3606,6 +3607,13 @@ function renderOverrides(state){
     };
   }
 
+  function pendingLocumInitials(id){
+    const state=S(),loc=state.locums.find(l=>l.id===id);
+    const v=(el('#legacyLocumInitials')?.value??loc?.initials??'').trim().toUpperCase();
+    if(v&&!/^[A-Z]{2,5}$/.test(v)||state.locums.some(l=>l.id!==id&&v&&l.initials===v)){alert('Enter unique initials (2–5 letters).');return null;}
+    if(loc?.initials&&v!==loc.initials&&!confirm('Existing availability and draft assignments stay assigned to this locum slot. Published labels are unchanged. Continue?'))return null;
+    return v;
+  }
   function renderLocum(){
     const state = S();
     const currentId = window.AppPrefs.get('schedLocumSelected') || state.locums[0].id;
@@ -3613,6 +3621,8 @@ function renderOverrides(state){
     getPortalBase('Locum Portal','Set weekly coverage and explicit call availability',tabs,'Locum Details');
     const selected = state.locums.find(l => l.id === currentId) || state.locums[0];
     el('#topActions').innerHTML = `<div class="top-inputs"><label>Locum</label><select id="locumSelect">${state.locums.map(l => `<option value="${l.id}" ${l.id===selected.id?'selected':''}>${safe(l.name)}</option>`).join('')}</select></div>`;
+    const initialsWrap=document.createElement('div');initialsWrap.className='top-inputs';initialsWrap.innerHTML='<label for="legacyLocumInitials">Locum initials</label><input id="legacyLocumInitials" maxlength="5" placeholder="AB" value="'+safe(selected.initials||'')+'"><button class="btn" id="legacySaveInitials">Save initials</button>';el('#topActions').append(initialsWrap);
+    el('#legacySaveInitials').onclick=()=>{const v=el('#legacyLocumInitials').value.trim().toUpperCase();if(v&&!/^[A-Z]{2,5}$/.test(v)||S().locums.some(l=>l.id!==selected.id&&v&&l.initials===v))return alert('Enter unique initials (2–5 letters).');if(selected.initials&&v!==selected.initials&&!confirm('Existing availability stays assigned to this slot. Continue?'))return;window.AppState.saveLocum(selected.id,{initials:v});renderLocum();};
     renderLocumSummaryBar(selected);
     let active='coverage';
     attachTabBehavior(tab => { active=tab; draw(); });
@@ -3801,6 +3811,7 @@ function renderOverrides(state){
     el('#saveLocumCoverage').onclick = () => {
       const current = S();
       const loc2 = current.locums.find(l => l.id === locumId);
+      const initials=pendingLocumInitials(locumId);if(initials===null)return;loc2.initials=initials;
       loc2.generalLocum = el('#locumGeneralType').value === 'general';
       loc2.coveringPhysician = loc2.generalLocum ? '' : (el('#coveringPhysician')?.value || '');
       loc2.weeklyCoverage = Object.entries(selectedMap)
@@ -3838,7 +3849,7 @@ function renderOverrides(state){
     els('[data-loc-call]').forEach(btn=>btn.onclick=()=>{const d=btn.dataset.locCall;if(!d||btn.disabled)return;if(selection.has(d))selection.delete(d);else selection.add(d);redraw()});
     redraw();bindLocumView('calls','locumCallStrip');
     el('#clearCallDates').onclick=()=>{selection.clear();redraw()};
-    el('#saveLocumCalls').onclick=()=>{window.AppState.saveLocum(locumId,{callDates:[...selection].sort()});renderLocum();const tab=el('.side-nav button[data-tab="calls"]');if(tab)tab.click()};
+    el('#saveLocumCalls').onclick=()=>{if(!(()=>{const initials=pendingLocumInitials(locumId);if(initials===null)return false;window.AppState.saveLocum(locumId,{initials,callDates:[...selection].sort()});return true})())return;renderLocum();const tab=el('.side-nav button[data-tab="calls"]');if(tab)tab.click()};
   }
   function renderLocumWeekendEditor(state, loc){
     const start = state.settings.scheduleStart || window.SchedulerEngine.iso(new Date());
@@ -3873,7 +3884,7 @@ function renderOverrides(state){
     els('[data-loc-weekend]').forEach(btn=>btn.onclick=()=>{const d=btn.dataset.locWeekend;if(!d||btn.disabled)return;if(selection.has(d))selection.delete(d);else selection.add(d);redraw()});
     redraw();bindLocumView('weekends','locumWeekendStrip');
     el('#clearWeekendDates').onclick=()=>{selection.clear();redraw()};
-    el('#saveLocumWeekends').onclick=()=>{window.AppState.saveLocum(locumId,{weekendDates:[...selection].sort()});renderLocum();const tab=el('.side-nav button[data-tab="weekends"]');if(tab)tab.click()};
+    el('#saveLocumWeekends').onclick=()=>{if(!(()=>{const initials=pendingLocumInitials(locumId);if(initials===null)return false;window.AppState.saveLocum(locumId,{initials,weekendDates:[...selection].sort()});return true})())return;renderLocum();const tab=el('.side-nav button[data-tab="weekends"]');if(tab)tab.click()};
   }
   function renderLocumSummaryPage(state,loc){
     const rows=[...(loc.weeklyCoverage||[]).map(w=>({date:w.weekStart,type:'coverage',label:'Service coverage',services:w.services||[]})),...(loc.callDates||[]).map(date=>({date,type:'call',label:'Weekday call',services:[]})),...(loc.weekendDates||[]).map(date=>({date,type:'weekend',label:'Weekend call',services:[]}))].sort((a,b)=>a.date.localeCompare(b.date)||a.type.localeCompare(b.type));
@@ -3961,7 +3972,7 @@ function exportNightExcel(){
   const state = window.AppState && window.AppState.loadState ? window.AppState.loadState() : null;
   const nights = (state && state.draftNightManual) ? state.draftNightManual : [];
   if(!nights.length) return alert("No night call calendar found");
-  const people = Object.fromEntries([...(state?.physicians || []), ...(state?.locums || [])].map(p => [p.id, p.name || p.id]));
+  const people = Object.fromEntries([...(state?.physicians || []), ...(state?.locums || [])].map(p => [p.id, p.initials?p.initials+' (L)':p.name || p.id]));
   const rows = [["Date","Owner","Type"]].concat(
     nights.map(n => [
       n.date || "",

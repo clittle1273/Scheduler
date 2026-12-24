@@ -100,7 +100,7 @@
     const state = typeof payload === 'string' ? safeJsonParse(payload) : payload;
     if(!state || typeof state !== 'object') return false;
     const response = await prhFetch(rowUrl(),{
-      method:'POST',headers:headers(),body:JSON.stringify(rowUrl()==='/locum-state'?{locums:state.locums.map(l=>Object.fromEntries(['id','generalLocum','coveringPhysician','weeklyCoverage','callDates','weekendDates'].map(k=>[k,l[k]]))),version:lastSeenUpdatedAt}:{state,version:lastSeenUpdatedAt})
+      method:'POST',headers:headers(),body:JSON.stringify(rowUrl()==='/locum-state'?{locums:state.locums.map(l=>Object.fromEntries(['id','initials','generalLocum','coveringPhysician','weeklyCoverage','callDates','weekendDates'].map(k=>[k,l[k]]))),version:lastSeenUpdatedAt}:{state,version:lastSeenUpdatedAt})
     });
     if(!response.ok) return false;
     const rows = await response.json();
