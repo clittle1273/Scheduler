@@ -1,6 +1,6 @@
 <!doctype html>
 <html>
-<head><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-mMWkIfgCdnPtFF8RMA/vDQmtSWzAmG0v8ns5U9sTBnE=' 'sha256-paXBFCii2jRx3dHCHCrBpiYy3JrGoLCs8OraMfgc//o=' 'sha256-hSkd860hhSLI026PgTCgV5HNJ7zSTt0Yki47brwgKfM=' 'sha256-kSKhN5zZXDFFnpIAnWn6d1G8m8R8GvWpuMjCU3pjhIg='; connect-src https://sptnpbtwlowhurtqhnqv.supabase.co; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'"><script src="./client.js?v=20261223c"></script><script src="./access.js?v=2"></script><script src="./notify.js?v=2"></script><script src="./email-recipients.js?v=1"></script>
+<head><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-mMWkIfgCdnPtFF8RMA/vDQmtSWzAmG0v8ns5U9sTBnE=' 'sha256-paXBFCii2jRx3dHCHCrBpiYy3JrGoLCs8OraMfgc//o=' 'sha256-hSkd860hhSLI026PgTCgV5HNJ7zSTt0Yki47brwgKfM=' 'sha256-jQsdDRPVAClw+M/Y4LSsn9A6njPggYobeAAlD/uXNt4='; connect-src https://sptnpbtwlowhurtqhnqv.supabase.co; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'"><script src="./client.js?v=20261223c"></script><script src="./access.js?v=2"></script><script src="./notify.js?v=2"></script><script src="./email-recipients.js?v=1"></script><script src="./admin-controls.js?v=1"></script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Admin Dashboard</title>
@@ -298,6 +298,20 @@ thead .service-Weekend{background:var(--svc-weekend)!important}
 #rq .rq-grid .rq-tag{font-size:10px}
 }
 
+/* Admin entry controls */
+#rq .rq-row{grid-template-columns:minmax(105px,1.4fr) 1fr 1.4fr 1fr minmax(140px,1.25fr)}
+#rq .rq-actions{display:flex;flex-wrap:wrap;gap:4px}
+#rq .rq-actions button{min-height:34px;padding:5px 8px}
+.admin-entry-dialog{max-width:min(560px,calc(100vw - 28px));width:100%;max-height:90vh;overflow:auto;border:1px solid #dce5eb;border-radius:16px;padding:22px;background:white;color:#17374a}
+.admin-entry-dialog::backdrop{background:#102d46a0}
+.admin-entry-dialog form{display:grid;gap:14px}
+.admin-entry-dialog label{display:grid;gap:5px;font-weight:600}
+.admin-entry-dialog input,.admin-entry-dialog select{width:100%;min-height:40px}
+.admin-entry-dialog .entry-services{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.admin-entry-dialog .entry-services label{display:flex;align-items:center;gap:5px;font-size:13px}
+.admin-entry-dialog .entry-services input{width:auto;min-height:auto}
+.admin-entry-dialog .entry-error{color:#a02d40;min-height:1em}
+@media(max-width:700px){#rq .rq-row:not(.rq-head){grid-template-columns:1fr 50px 1fr}#rq .rq-actions{grid-column:1/-1}}
 /* Admin locums: same card, headings, tags and table tones as Call Requests. */
 #rq.locum-admin .locum-edit{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;background:#164961;color:#fff;border:1px solid #164961;border-radius:8px;padding:9px 13px;font-size:13px;font-weight:650}
 #rq.locum-admin .locum-edit:hover{background:#0e6765}
@@ -3034,7 +3048,7 @@ function chipForOwner(state, ownerId, kind=''){
     const select=(k,label,values)=>`<select data-filter="${k}" aria-label="${label}"><option value="">${label}</option>${values.map(v=>`<option value="${safe(v)}" ${v===rq[k]?'selected':''}>${safe(k==='type'?meta(v)[0]:v)}</option>`).join('')}</select>`;
     const names=[...new Set([...Object.keys(peopleMap(state)),...all.map(r=>r.personId)])].filter(Boolean).sort();
     const types=[...new Set([...allRequestTypes(),...all.map(r=>r.type)])];
-    let html=`<section id="rq" class="card"><div class="rq-bar"><h2>Call Requests</h2><div class="rq-group">${button('view','list','List',!rq.calendar)}${button('view','calendar','Calendar',rq.calendar)}</div></div>
+    let html=`<section id="rq" class="card"><div class="rq-bar"><h2>Call Requests</h2><div class="rq-group"><button type="button" class="btn primary" id="adminAddRequest">+ Add Request</button>${button('view','list','List',!rq.calendar)}${button('view','calendar','Calendar',rq.calendar)}</div></div>
     <div class="rq-bar"><div class="rq-group">${['Upcoming','Schedule period','Past'].map(v=>button('scope',v,v,rq.scope===v)).join('')}</div>
     <div class="rq-filters">${select('person','All physicians',names)}${select('type','All request types',types)}</div></div>
     ${period?'<p>'+ (start&&end?safe(start)+' – '+safe(end):'Choose the start and end dates above.')+'</p>':''}
@@ -3063,7 +3077,7 @@ function chipForOwner(state, ownerId, kind=''){
       }
       const dates=rqDate(r.a)+(r.a===r.b?'':' – '+rqDate(r.b)+(r.a.slice(0,4)!==r.b.slice(0,4)?', '+r.b.slice(0,4):''));
       html+=`<div class="rq-row"><span>${dates}</span><strong>${safe(r.personId)}</strong>${pill(r)}<span class="rq-status" style="color:${denied?'#924036':'#126453'}">${denied?'Rejected':r.status==='pending'?'Pending':'Approved'}</span>
-      <button data-req-act="${denied?'approved':'denied'}" data-req-id="${safe(r.id)}">${denied?'Reinstate':'Reject'}</button>
+      <div class="rq-actions"><button type="button" data-req-edit="${safe(r.id)}">Edit</button><button type="button" data-req-act="${denied?'approved':'denied'}" data-req-id="${safe(r.id)}">${denied?'Reinstate':'Reject'}</button><button type="button" data-req-remove="${safe(r.id)}" aria-label="Remove request for ${safe(r.personId)}">Remove</button></div>
       ${r.away.length?'<small>Vacation overlap with '+safe(r.away.join(' • '))+'</small>':''}
       ${r.clashes.length?'<small class="rq-alert">Published conflict · '+safe(r.clashes.join(' • '))+'</small>':''}</div>`;
     }
@@ -3074,6 +3088,14 @@ function chipForOwner(state, ownerId, kind=''){
       el('#mainContent').innerHTML=renderRequestsAdmin(S());
       bindRequestAdmin();
     };
+    el('#adminAddRequest').onclick=()=>openAdminRequest(null,refresh);
+    els('#rq [data-req-edit]').forEach(b=>b.onclick=()=>openAdminRequest(S().requests.find(r=>r.id===b.dataset.reqEdit),refresh));
+    els('#rq [data-req-remove]').forEach(b=>b.onclick=()=>{
+      const req=S().requests.find(r=>r.id===b.dataset.reqRemove);
+      if(req&&confirm('Remove this request for '+req.personId+'? This does not change a published schedule.')){
+        saveAdminEntries(st=>{st.requests=st.requests.filter(r=>r.id!==req.id)});renderAdminSummaryBar();refresh();
+      }
+    });
     els('#rq [data-filter]').forEach(x=>x.onchange=()=>{rq[x.dataset.filter]=x.value;rq.day=rq.month='';refresh()});
     els('#rq [data-rq]').forEach(x=>x.onclick=()=>{
       const k=x.dataset.rq,v=x.dataset.value;
@@ -3085,9 +3107,50 @@ function chipForOwner(state, ownerId, kind=''){
     els('#rq [data-req-act]').forEach(btn=>btn.onclick=()=>{
       const req=S().requests.find(r=>String(r.id)===btn.dataset.reqId);
       if(!req)return;
-      window.AppState.upsertRequest({...req,status:btn.dataset.reqAct});
+      saveAdminEntries(st=>{st.requests=st.requests.map(r=>r.id===req.id?{...r,status:btn.dataset.reqAct}:r)});
       renderAdminSummaryBar();refresh();
     });
+  }
+  function saveAdminEntries(mutate){
+    return window.AppState.updateState(st=>{
+      mutate(st);
+      if(st.draftWeeks?.length)st.generatedSummary=window.SchedulerEngine.recomputeDraftSummary(st);
+      return st;
+    });
+  }
+  function adminEntryDialog(title,fields,save){
+    const dialog=document.createElement('dialog');
+    dialog.className='inline-cell-editor admin-entry-dialog';
+    dialog.innerHTML='<form><h2>'+safe(title)+'</h2>'+fields+'<p class="entry-error" role="alert"></p><div class="inline-actions"><button type="button" class="btn" data-entry-cancel>Cancel</button><button type="submit" class="btn primary">Save</button></div></form>';
+    document.body.appendChild(dialog);
+    dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+    dialog.querySelector('[data-entry-cancel]').onclick=()=>dialog.close();
+    dialog.querySelector('form').onsubmit=e=>{
+      e.preventDefault();const error=dialog.querySelector('.entry-error');error.textContent='';
+      try{if(save(dialog)!==false)dialog.close()}catch(err){error.textContent=err.message||'Unable to save.'}
+    };
+    dialog.showModal();return dialog;
+  }
+  function entryOptions(options,value){
+    return options.map(([id,label])=>'<option value="'+safe(id)+'"'+(id===value?' selected':'')+'>'+safe(label)+'</option>').join('');
+  }
+  function openAdminRequest(previous,refresh){
+    const state=S(),h=window.PRHAdminControls;
+    if(previous&&previous.startDate<=h.today()){alert('Past or current requests cannot be edited. You can reject or remove them.');return;}
+    const next=h.today()&&rqShift(h.today(),1),start=previous?.startDate||next;
+    const person=previous?.personId||((state.physicians||[]).some(p=>p.id===rq.person)?rq.person:'');
+    return adminEntryDialog(previous?'Edit call request':'Add call request',
+      '<label>Physician<select required name="person">'+entryOptions([['','Select physician'],...state.physicians.map(p=>[p.id,p.name||p.id])],person)+'</select></label>'+
+      '<label>Request type<select name="type">'+entryOptions([...new Set([...h.types,...(previous?.type?[previous.type]:[])])].map(t=>[t,requestLabel(t)]),previous?.type||'no_call')+'</select></label>'+
+      '<label>Start date<input type="date" name="start" min="'+safe(next)+'" value="'+safe(start)+'" required></label>'+
+      '<label>End date<input type="date" name="end" min="'+safe(next)+'" value="'+safe(previous?.endDate||start)+'" required></label>'+
+      '<small>New requests are approved and used for future generation. Published schedules remain unchanged.</small>',
+      dialog=>{
+        const fd=new FormData(dialog.querySelector('form')),fresh=S();
+        if(previous&&!fresh.requests.some(r=>r.id===previous.id))throw Error('Request no longer exists. Cancel and refresh.');
+        const req=h.request(fresh,{personId:fd.get('person'),type:fd.get('type'),startDate:fd.get('start'),endDate:fd.get('end')},previous);
+        saveAdminEntries(st=>{const i=st.requests.findIndex(r=>r.id===req.id);if(i<0)st.requests.push(req);else st.requests[i]=req;});rq.scope='Upcoming';rq.person='';rq.type='';rq.flag='';rq.day='';rq.month=req.startDate.slice(0,7);renderAdminSummaryBar();refresh();
+      });
   }
   function emptyFairnessAggregateRow(id, name){
     return {
@@ -3381,7 +3444,7 @@ function renderOverrides(state){
     };
     const counts=(l,type)=>rows.filter(r=>r.l.id===l.id&&r.type===type).length;
     let html=`<section id="rq" class="card locum-admin">
-      <div class="rq-bar"><h2>Locum availability</h2><a class="btn primary locum-edit" href="./locum.html?v=locum2">Edit locum availability</a></div>
+      <div class="rq-bar"><h2>Locum availability</h2><div class="rq-group"><button type="button" class="btn primary" id="adminAddLocum">+ Add Locum Coverage</button><a class="btn locum-edit" href="./locum.html?v=locum2">Bulk edit availability</a></div></div>
       <p class="small locum-note">${validRange?'Schedule period: '+safe(from)+' – '+safe(to)+'. Change Start and End above to view a different period.':'Choose valid Start and End dates above.'}</p>
       <div class="locum-table-wrap"><table class="locum-roster"><thead><tr><th scope="col">Locum</th><th scope="col">Coverage type</th><th scope="col">Service weeks</th><th scope="col">Weekday calls</th><th scope="col">Weekends</th></tr></thead><tbody>
       ${locums.map(l=>`<tr><td><strong>${safe(l.initials?l.initials+' (L)':l.name)}</strong></td><td>${safe(covering(l))}</td><td>${counts(l,'coverage')}</td><td>${counts(l,'call')}</td><td>${counts(l,'weekend')}</td></tr>`).join('')||'<tr><td colspan="5">No locums available for this schedule period.</td></tr>'}
@@ -3395,15 +3458,57 @@ function renderOverrides(state){
         if(group!==null)html+='</tbody></table></div>';
         group=month;
         const label=/^\d{4}-\d{2}$/.test(month)&&Number.isFinite(Date.parse(month+'-01'))?rqDate(month+'-01',true):'Undated';
-        html+=`<h3 class="locum-month-title">${safe(label)}</h3><div class="locum-table-wrap"><table class="locum-dates"><thead><tr><th scope="col">Dates</th><th scope="col">Locum</th><th scope="col">Availability</th><th scope="col">Services</th></tr></thead><tbody>`;
+        html+=`<h3 class="locum-month-title">${safe(label)}</h3><div class="locum-table-wrap"><table class="locum-dates"><thead><tr><th scope="col">Dates</th><th scope="col">Locum</th><th scope="col">Availability</th><th scope="col">Services</th><th scope="col">Action</th></tr></thead><tbody>`;
       }
-      html+=`<tr class="locum-admin-row"><td>${dateLabel(r)}</td><td><strong>${safe(r.l.initials?r.l.initials+' (L)':r.l.name)}</strong></td><td>${tag(r.type)}</td><td><div class="locum-service-tags">${r.services.length?r.services.map(v=>servicePill(v)).join(''):r.type==='coverage'?'None':'—'}</div></td></tr>`;
+      html+=`<tr class="locum-admin-row"><td>${dateLabel(r)}</td><td><strong>${safe(r.l.initials?r.l.initials+' (L)':r.l.name)}</strong></td><td>${tag(r.type)}</td><td><div class="locum-service-tags">${r.services.length?r.services.map(v=>servicePill(v)).join(''):r.type==='coverage'?'None':'—'}</div></td><td class="rq-actions"><button type="button" data-loc-entry="edit" data-loc-id="${safe(r.l.id)}" data-loc-type="${safe(r.type)}" data-loc-date="${safe(r.date)}">Edit</button><button type="button" data-loc-entry="remove" data-loc-id="${safe(r.l.id)}" data-loc-type="${safe(r.type)}" data-loc-date="${safe(r.date)}">Remove</button></td></tr>`;
     }
     if(group!==null)html+='</tbody></table></div>';
     else html+='<div class="locum-empty">'+(validRange?'No availability entered for this schedule period'+(adminLocumFilters.person||adminLocumFilters.type?' and filter':'')+'.':'Choose a valid schedule period.')+'</div>';
     return html+'</section>';
   }
+  function openAdminLocum(previous,refresh){
+    const state=S(),h=window.PRHAdminControls,next=rqShift(h.today(),1);
+    if(previous&&previous.date<=h.today()){alert('Past or current availability cannot be edited here.');return;}
+    const choices=state.locums.map(l=>[l.id,(l.initials?l.initials+' (L)':l.name||l.id)]);
+    const dialog=adminEntryDialog(previous?'Edit locum coverage':'Add locum coverage',
+      '<label>Locum slot<select name="slot" required>'+entryOptions([['','Select locum slot'],...choices],previous?.id||'')+'</select></label>'+
+      '<label>Locum initials<input name="initials" maxlength="5" required autocomplete="off" placeholder="e.g. AB"></label>'+
+      '<label>Coverage credit<select name="cover">'+entryOptions([['','General locum'],...state.physicians.map(p=>[p.id,'Covering '+(p.name||p.id)])],'')+'</select></label>'+
+      '<label>Availability type<select name="kind">'+entryOptions([['call','Weekday call'],['weekend','Weekend call'],['coverage','Service week']],previous?.type||'call')+'</select></label>'+
+      '<label>Date<input type="date" name="day" min="'+safe(next)+'" value="'+safe(previous?.date||next)+'" required></label><small data-loc-day-hint></small>'+
+      '<fieldset data-entry-services><legend>Services</legend><div class="entry-services">'+h.services.map(s=>'<label><input type="checkbox" name="service" value="'+safe(s)+'">'+safe(s)+'</label>').join('')+'</div></fieldset>'+
+      '<small>Availability is not a confirmed assignment. Use the existing bulk editor for multiple dates.</small>',
+      d=>{
+        const fd=new FormData(d.querySelector('form')),fresh=S();
+        const id=previous?.id||fd.get('slot'),old=fresh.locums.find(l=>l.id===id);
+        const patch=h.locum(fresh,{id,type:fd.get('kind'),day:fd.get('day'),initials:fd.get('initials'),coveringPhysician:fd.get('cover'),services:fd.getAll('service')},previous);
+        if((old.initials&&old.initials!==patch.initials||old.coveringPhysician!==patch.coveringPhysician||old.generalLocum!==patch.generalLocum)&&((old.weeklyCoverage||[]).length||(old.callDates||[]).length||(old.weekendDates||[]).length)&&!confirm('Changing this slot identity or coverage credit affects all its existing availability and draft assignments. Published schedules keep their saved labels and credit. Continue?'))return false;
+        saveAdminEntries(st=>{st.locums=st.locums.map(l=>l.id===id?patch:l)});renderAdminSummaryBar();refresh();
+      });
+    const f=dialog.querySelector('form'),slot=f.elements.slot;
+    const fill=()=>{
+      const l=state.locums.find(l=>l.id===slot.value);
+      f.elements.initials.value=l?.initials||'';f.elements.cover.value=l?.generalLocum?'':l?.coveringPhysician||'';
+      const oldServices=previous?.type==='coverage'?(l?.weeklyCoverage||[]).find(w=>w.weekStart===previous.date)?.services||[]:[];
+      f.querySelectorAll('[name=service]').forEach(b=>b.checked=oldServices.includes(b.value));
+    };
+    const kind=()=>{const weekly=f.elements.kind.value==='coverage';dialog.querySelector('[data-entry-services]').hidden=!weekly;dialog.querySelector('[data-loc-day-hint]').textContent=weekly?'Select Monday of the service week.':f.elements.kind.value==='weekend'?'Select Saturday of the weekend.':'Select a weekday (Monday to Friday).';};
+    slot.onchange=fill;f.elements.kind.onchange=kind;if(previous)slot.disabled=true;fill();kind();
+    return dialog;
+  }
   function bindLocumCoverage(){
+    const refresh=()=>{el('#mainContent').innerHTML=renderLocumCoverage(S());bindLocumCoverage();};
+    el('#adminAddLocum').onclick=()=>openAdminLocum(null,refresh);
+    els('#rq [data-loc-entry]').forEach(b=>b.onclick=()=>{
+      const item={id:b.dataset.locId,type:b.dataset.locType,date:b.dataset.locDate};
+      if(b.dataset.locEntry==='edit'){openAdminLocum(item,refresh);return;}
+      if(item.date<=window.PRHAdminControls.today()){alert('Past or current availability cannot be removed here.');return;}
+      const l=S().locums.find(l=>l.id===item.id);
+      if(l&&confirm('Remove this locum availability entry? Published schedules remain unchanged.')){
+        saveAdminEntries(st=>{st.locums=st.locums.map(v=>v.id===l.id?window.PRHAdminControls.removeEntry(v,item):v)});
+        renderAdminSummaryBar();refresh();
+      }
+    });
     for(const [id,key] of [['locumAdminPerson','person'],['locumAdminType','type']]){
       el('#'+id).onchange=e=>{
         adminLocumFilters[key]=e.target.value;
